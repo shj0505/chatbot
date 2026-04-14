@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/layout}">
+<head>
+    <title>API Client 목록</title>
+</head>
+<body>
+    <div layout:fragment="content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2>API Client 관리</h2>
+            <div>
+                <button type="button" class="btn btn-danger" id="btnDeleteSelected">선택 삭제</button>
+                <a th:href="@{/settings/apiclients/create}" class="btn btn-primary">API Client 등록</a>
+            </div>
+        </div>
+
+        <!-- 검색 필터 -->
+        <div class="card mb-3">
+            <div class="card-body">
+                <form th:action="@{/settings/apiclients}" method="get" class="row g-3">
+                    <div class="col-md-3">
+                        <select name="status" class="form-select">
+                            <option value="">전체 상태</option>
+                            <option value="ACTIVE" th:selected="${status == 'ACTIVE'}">ACTIVE</option>
+                            <option value="INACTIVE" th:selected="${status == 'INACTIVE'}">INACTIVE</option>
+                            <option value="BLOCKED" th:selected="${status == 'BLOCKED'}">BLOCKED</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <input type="text" name="keyword" class="form-control" placeholder="Client ID 또는 이름 검색" th:value="${keyword}">
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-outline-primary">검색</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <table class="table table-hover" id="clientTable">
+                    <thead>
+                        <tr>
+                            <th><input type="checkbox" id="checkAll"></th>
+                            <th class="sortable" data-sort-field="clientId">Client ID</th>
+                            <th class="sortable" data-sort-field="name">이름</th>
+                            <th>상태</th>
+                            <th>역할</th>
+                            <th>마지막 접속</th>
+                            <th class="sortable" data-sort-field="createdAt">등록일</th>
+                            <th>관리</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="client : ${clients.content}" th:data-id="${client.id}">
+                            <td><input type="checkbox" name="ids" th:value="${client.id}"></td>
+                            <td th:text="${client.clientId}">test-client</td>
+                            <td th:text="${client.name}">테스트 클라이언트</td>
+                            <td>
+                                <span th:if="${client.status == 'ACTIVE'}" class="badge bg-success">ACTIVE</span>
+                                <span th:if="${client.status == 'INACTIVE'}" class="badge bg-secondary">INACTIVE</span>
+                                <span th:if="${client.status == 'BLOCKED'}" class="badge bg-danger">BLOCKED</span>
+                            </td>
+                            <td>
+                                <small th:text="${client.roles}">ROLE_API_USER</small>
+                            </td>
+                            <td th:text="${client.lastAccessAt != null ? #temporals.format(client.lastAccessAt, 'yyyy-MM-dd HH:mm') : '-'}">-</td>
+                            <td th:text="${#temporals.format(client.createdAt, 'yyyy-MM-dd')}">2024-01-01</td>
+                            <td>
+                                <a th:href="@{/settings/apiclients/{id}(id=${client.id})}" class="btn btn-sm btn-outline-primary">상세</a>
+                            </td>
+                        </tr>
+                        <tr th:if="${clients.empty}">
+                            <td colspan="8" class="text-center text-muted">등록된 API Client가 없습니다.</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <!-- Pagination -->
+                <nav th:if="${!clients.empty}" aria-label="Page navigation">
+                    <ul class="pagination justify-content-center">
+                        <li class="page-item" th:classappend="${clients.first} ? 'disabled'">
+                            <a class="page-link" th:href="@{/settings/apiclients(page=${clients.number - 1}, status=${status}, keyword=${keyword})}">이전</a>
+                        </li>
+                        <li class="page-item" th:each="i : ${#numbers.sequence(0, clients.totalPages - 1)}"
+                            th:if="${clients.totalPages <= 10 || (i >= clients.number - 2 && i <= clients.number + 2)}"
+                            th:classappend="${i == clients.number} ? 'active'">
+                            <a class="page-link" th:href="@{/settings/apiclients(page=${i}, status=${status}, keyword=${keyword})}" th:text="${i + 1}">1</a>
+                        </li>
+                        <li class="page-item" th:classappend="${clients.last} ? 'disabled'">
+                            <a class="page-link" th:href="@{/settings/apiclients(page=${clients.number + 1}, status=${status}, keyword=${keyword})}">다음</a>
+                        </li>
+                    </ul>
+                </nav>
+            </div>
+        </div>
+    </div>
+
+    <th:block layout:fragment="script">
+        <script th:inline="javascript">
+            const ENV = {
+                baseUrl: /*[[@{/settings/apiclients}]]*/ '/settings/apiclients',
+                apiUrl: /*[[@{/api/settings/apiclients}]]*/ '/api/settings/apiclients',
+                currentSort: rc.util.getUrlParam('sort') || 'createdAt,DESC'
+            };
+
+            const formControl = {
+                init: function() {
+                    this.bindEvents();
+                    uiUtil.initCheckAll('checkAll', 'ids');
+                    uiUtil.initSorting(ENV.currentSort);
+                    uiUtil.initRowClick('clientTable', ENV.baseUrl);
+                },
+
+                bindEvents: function() {
+                    $('#btnDeleteSelected').on('click', this.deleteSelected);
+                },
+
+                deleteSelected: function() {
+                    const selectedIds = uiUtil.getCheckedValues('ids');
+
+                    if (selectedIds.length === 0) {
+                        alert('삭제할 항목을 선택해주세요.');
+                        return;
+                    }
+
+                    rc.util.confirm(selectedIds.length + '개 항목을 삭제하시겠습니까?', function() {
+                        $.ajax({
+                            type: 'POST',
+                            url: ENV.apiUrl + '/remove',
+                            data: { ids: selectedIds.join(',') },
+                            traditional: true,
+                            beforeSend: function(xhr) {
+                                xhr.setRequestHeader(ajaxUtil._csrfHeader, ajaxUtil._csrfToken);
+                            },
+                            success: function() {
+                                alert('삭제되었습니다.');
+                                location.reload();
+                            },
+                            error: function() {
+                                alert('삭제 중 오류가 발생했습니다.');
+                            }
+                        });
+                    });
+                }
+            };
+        </script>
+    </th:block>
+</body>
+</html>

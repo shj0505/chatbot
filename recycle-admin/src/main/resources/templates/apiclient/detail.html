@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/layout}">
+<head>
+    <title>API Client 상세</title>
+</head>
+<body>
+    <div layout:fragment="content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2>API Client 상세</h2>
+            <div>
+                <button type="button" class="btn btn-warning" id="btnResetSecret">시크릿 재발급</button>
+                <button type="button" class="btn btn-danger" id="btnDelete">삭제</button>
+            </div>
+        </div>
+
+        <!-- 통계 카드 -->
+        <div class="row mb-4" th:if="${stats != null}">
+            <div class="col-md-4">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <h5 class="card-title text-muted">24시간 API 호출</h5>
+                        <p class="display-6" th:text="${stats.totalCalls}">0</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <h5 class="card-title text-muted">24시간 에러</h5>
+                        <p class="display-6 text-danger" th:text="${stats.errorCalls}">0</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <h5 class="card-title text-muted">활성 토큰</h5>
+                        <p class="display-6" th:text="${stats.activeTokens}">0</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <form id="updateForm" th:object="${client}">
+                    <input type="hidden" name="id" th:value="*{id}">
+
+                    <div class="row mb-3">
+                        <label class="col-sm-2 col-form-label">Client ID</label>
+                        <div class="col-sm-6">
+                            <input type="text" class="form-control-plaintext" th:value="*{clientId}" readonly>
+                        </div>
+                    </div>
+
+                    <div class="row mb-3">
+                        <label class="col-sm-2 col-form-label">상태</label>
+                        <div class="col-sm-6">
+                            <select class="form-select" name="status" id="statusSelect" th:field="*{status}">
+                                <option value="ACTIVE">ACTIVE</option>
+                                <option value="INACTIVE">INACTIVE</option>
+                                <option value="BLOCKED">BLOCKED</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row mb-3">
+                        <label class="col-sm-2 col-form-label">이름 <span class="text-danger">*</span></label>
+                        <div class="col-sm-6">
+                            <input type="text" class="form-control" name="name" th:value="*{name}" required maxlength="100">
+                        </div>
+                    </div>
+
+                    <div class="row mb-3">
+                        <label class="col-sm-2 col-form-label">설명</label>
+                        <div class="col-sm-6">
+                            <textarea class="form-control" name="description" rows="3" maxlength="500" th:text="*{description}"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="row mb-3">
+                        <label class="col-sm-2 col-form-label">역할</label>
+                        <div class="col-sm-6">
+                            <input type="text" class="form-control" name="roles" th:value="*{roles}"
+                                   placeholder="ROLE_API_USER,ROLE_API_ADMIN">
+                        </div>
+                    </div>
+
+                    <div class="row mb-3">
+                        <label class="col-sm-2 col-form-label">허용 IP</label>
+                        <div class="col-sm-6">
+                            <input type="text" class="form-control" name="allowedIps" th:value="*{allowedIps}"
+                                   placeholder="비워두면 전체 허용">
+                        </div>
+                    </div>
+
+                    <div class="row mb-3">
+                        <label class="col-sm-2 col-form-label">일일 호출 제한</label>
+                        <div class="col-sm-3">
+                            <input type="number" class="form-control" name="dailyRateLimit" th:value="*{dailyRateLimit}" min="0">
+                        </div>
+                    </div>
+
+                    <div class="row mb-3">
+                        <label class="col-sm-2 col-form-label">분당 호출 제한</label>
+                        <div class="col-sm-3">
+                            <input type="number" class="form-control" name="minuteRateLimit" th:value="*{minuteRateLimit}" min="0">
+                        </div>
+                    </div>
+
+                    <hr>
+
+                    <div class="row mb-3">
+                        <label class="col-sm-2 col-form-label">마지막 접속</label>
+                        <div class="col-sm-6">
+                            <input type="text" class="form-control-plaintext"
+                                   th:value="*{lastAccessAt != null ? #temporals.format(lastAccessAt, 'yyyy-MM-dd HH:mm:ss') : '-'}" readonly>
+                        </div>
+                    </div>
+
+                    <div class="row mb-3">
+                        <label class="col-sm-2 col-form-label">등록일</label>
+                        <div class="col-sm-6">
+                            <input type="text" class="form-control-plaintext"
+                                   th:value="*{#temporals.format(createdAt, 'yyyy-MM-dd HH:mm:ss')}" readonly>
+                        </div>
+                    </div>
+
+                    <hr>
+
+                    <div class="d-flex justify-content-between">
+                        <a th:href="@{/settings/apiclients}" class="btn btn-secondary">목록</a>
+                        <button type="submit" class="btn btn-primary">저장</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 시크릿 재발급 결과 모달 -->
+        <div class="modal fade" id="secretModal" tabindex="-1" data-bs-backdrop="static">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Client Secret 재발급 완료</h5>
+                    </div>
+                    <div class="modal-body">
+                        <div class="alert alert-warning">
+                            <strong>중요!</strong> 새 Client Secret은 이 화면에서만 확인 가능합니다. 기존 토큰은 모두 무효화되었습니다.
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">새 Client Secret</label>
+                            <div class="input-group">
+                                <input type="text" class="form-control font-monospace" id="newClientSecret" readonly>
+                                <button type="button" class="btn btn-outline-secondary" onclick="copyNewSecret()">복사</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-primary" data-bs-dismiss="modal">확인</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <th:block layout:fragment="script">
+        <script th:inline="javascript">
+            const ENV = {
+                id: /*[[${client?.id}]]*/ '',
+                clientId: /*[[${client?.clientId}]]*/ '',
+                listUrl: /*[[@{/settings/apiclients}]]*/ '/settings/apiclients',
+                apiUrl: /*[[@{/api/settings/apiclients}]]*/ '/api/settings/apiclients'
+            };
+
+            const formControl = {
+                init: function() {
+                    this.bindEvents();
+                },
+
+                bindEvents: function() {
+                    $('#updateForm').on('submit', this.submit);
+                    $('#btnResetSecret').on('click', this.resetSecret);
+                    $('#btnDelete').on('click', this.delete);
+                    $('#statusSelect').on('change', this.changeStatus);
+                },
+
+                submit: function(e) {
+                    e.preventDefault();
+
+                    const formData = {
+                        id: ENV.id,
+                        clientId: ENV.clientId,
+                        name: $('input[name="name"]').val(),
+                        description: $('textarea[name="description"]').val(),
+                        roles: $('input[name="roles"]').val(),
+                        allowedIps: $('input[name="allowedIps"]').val(),
+                        dailyRateLimit: parseInt($('input[name="dailyRateLimit"]').val()) || 0,
+                        minuteRateLimit: parseInt($('input[name="minuteRateLimit"]').val()) || 0
+                    };
+
+                    $.ajax({
+                        type: 'PUT',
+                        url: ENV.apiUrl + '/update',
+                        contentType: 'application/json',
+                        data: JSON.stringify(formData),
+                        beforeSend: function(xhr) {
+                            xhr.setRequestHeader(ajaxUtil._csrfHeader, ajaxUtil._csrfToken);
+                        },
+                        success: function() {
+                            alert('저장되었습니다.');
+                            location.reload();
+                        },
+                        error: function(xhr) {
+                            const msg = xhr.responseJSON?.message || '저장 중 오류가 발생했습니다.';
+                            alert(msg);
+                        }
+                    });
+                },
+
+                changeStatus: function() {
+                    const status = $(this).val();
+                    rc.util.confirm('상태를 ' + status + '(으)로 변경하시겠습니까?', function() {
+                        $.ajax({
+                            type: 'POST',
+                            url: ENV.apiUrl + '/' + ENV.id + '/status',
+                            data: { status: status },
+                            beforeSend: function(xhr) {
+                                xhr.setRequestHeader(ajaxUtil._csrfHeader, ajaxUtil._csrfToken);
+                            },
+                            success: function() {
+                                alert('상태가 변경되었습니다.');
+                            },
+                            error: function() {
+                                alert('상태 변경 중 오류가 발생했습니다.');
+                                location.reload();
+                            }
+                        });
+                    }, function() {
+                        location.reload();
+                    });
+                },
+
+                resetSecret: function() {
+                    rc.util.confirm('Client Secret을 재발급하시겠습니까?\n기존 토큰이 모두 무효화됩니다.', function() {
+                        $.ajax({
+                            type: 'POST',
+                            url: ENV.apiUrl + '/' + ENV.id + '/reset-secret',
+                            beforeSend: function(xhr) {
+                                xhr.setRequestHeader(ajaxUtil._csrfHeader, ajaxUtil._csrfToken);
+                            },
+                            success: function(response) {
+                                $('#newClientSecret').val(response.clientSecret);
+                                new bootstrap.Modal($('#secretModal')).show();
+                            },
+                            error: function() {
+                                alert('시크릿 재발급 중 오류가 발생했습니다.');
+                            }
+                        });
+                    });
+                },
+
+                delete: function() {
+                    rc.util.confirm('이 API Client를 삭제하시겠습니까?', function() {
+                        $.ajax({
+                            type: 'POST',
+                            url: ENV.apiUrl + '/remove',
+                            data: { ids: ENV.id },
+                            beforeSend: function(xhr) {
+                                xhr.setRequestHeader(ajaxUtil._csrfHeader, ajaxUtil._csrfToken);
+                            },
+                            success: function() {
+                                alert('삭제되었습니다.');
+                                location.href = ENV.listUrl;
+                            },
+                            error: function() {
+                                alert('삭제 중 오류가 발생했습니다.');
+                            }
+                        });
+                    });
+                }
+            };
+
+            function copyNewSecret() {
+                const secretInput = document.getElementById('newClientSecret');
+                secretInput.select();
+                document.execCommand('copy');
+                alert('Client Secret이 클립보드에 복사되었습니다.');
+            }
+        </script>
+    </th:block>
+</body>
+</html>

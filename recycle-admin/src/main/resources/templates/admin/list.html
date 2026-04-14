@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/layout}">
+<head>
+    <title>관리자 목록</title>
+</head>
+<body>
+    <div layout:fragment="content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2>관리자 관리</h2>
+            <div>
+                <button type="button" class="btn btn-danger" id="btnDeleteSelected">선택 삭제</button>
+                <a th:href="@{/settings/admins/create}" class="btn btn-primary">관리자 등록</a>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <table class="table table-hover" id="adminTable">
+                    <thead>
+                        <tr>
+                            <th><input type="checkbox" id="checkAll"></th>
+                            <th class="sortable" data-sort-field="loginId">아이디</th>
+                            <th class="sortable" data-sort-field="nickname">닉네임</th>
+                            <th>이메일</th>
+                            <th>계정잠금</th>
+                            <th class="sortable" data-sort-field="createdAt">등록일</th>
+                            <th>관리</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="admin : ${admins.content}" th:data-id="${admin.id}">
+                            <td><input type="checkbox" name="ids" th:value="${admin.id}"></td>
+                            <td th:text="${admin.loginId}">admin</td>
+                            <td th:text="${admin.nickname}">관리자</td>
+                            <td th:text="${admin.email}">admin@example.com</td>
+                            <td>
+                                <span th:if="${admin.accountLock}" class="badge bg-danger">잠금</span>
+                                <span th:unless="${admin.accountLock}" class="badge bg-success">정상</span>
+                            </td>
+                            <td th:text="${#temporals.format(admin.createdAt, 'yyyy-MM-dd')}">2024-01-01</td>
+                            <td>
+                                <a th:href="@{/settings/admins/{id}(id=${admin.id})}" class="btn btn-sm btn-outline-primary">상세</a>
+                            </td>
+                        </tr>
+                        <tr th:if="${admins.empty}">
+                            <td colspan="7" class="text-center text-muted">등록된 관리자가 없습니다.</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <!-- Pagination -->
+                <nav th:if="${!admins.empty}" aria-label="Page navigation">
+                    <ul class="pagination justify-content-center">
+                        <li class="page-item" th:classappend="${admins.first} ? 'disabled'">
+                            <a class="page-link" th:href="@{/settings/admins(page=${admins.number - 1})}">이전</a>
+                        </li>
+                        <li class="page-item" th:each="i : ${#numbers.sequence(0, admins.totalPages - 1)}"
+                            th:classappend="${i == admins.number} ? 'active'">
+                            <a class="page-link" th:href="@{/settings/admins(page=${i})}" th:text="${i + 1}">1</a>
+                        </li>
+                        <li class="page-item" th:classappend="${admins.last} ? 'disabled'">
+                            <a class="page-link" th:href="@{/settings/admins(page=${admins.number + 1})}">다음</a>
+                        </li>
+                    </ul>
+                </nav>
+            </div>
+        </div>
+    </div>
+
+    <th:block layout:fragment="script">
+        <script th:inline="javascript">
+            // 환경 변수
+            const ENV = {
+                baseUrl: /*[[@{/settings/admins}]]*/ '/settings/admins',
+                apiUrl: /*[[@{/api/settings/admins}]]*/ '/api/settings/admins',
+                currentSort: rc.util.getUrlParam('sort') || 'createdAt,DESC'
+            };
+
+            // 폼 컨트롤
+            const formControl = {
+                init: function() {
+                    this.bindEvents();
+                    uiUtil.initCheckAll('checkAll', 'ids');
+                    uiUtil.initSorting(ENV.currentSort);
+                    uiUtil.initRowClick('adminTable', ENV.baseUrl);
+                },
+
+                bindEvents: function() {
+                    $('#btnDeleteSelected').on('click', this.deleteSelected);
+                },
+
+                deleteSelected: function() {
+                    const selectedIds = uiUtil.getCheckedValues('ids');
+
+                    if (selectedIds.length === 0) {
+                        alert('삭제할 항목을 선택해주세요.');
+                        return;
+                    }
+
+                    rc.util.confirm(selectedIds.length + '개 항목을 삭제하시겠습니까?', function() {
+                        $.ajax({
+                            type: 'POST',
+                            url: ENV.apiUrl + '/remove',
+                            data: { ids: selectedIds.join(',') },
+                            traditional: true,
+                            beforeSend: function(xhr) {
+                                xhr.setRequestHeader(ajaxUtil._csrfHeader, ajaxUtil._csrfToken);
+                            },
+                            success: function() {
+                                alert('삭제되었습니다.');
+                                location.reload();
+                            },
+                            error: function() {
+                                alert('삭제 중 오류가 발생했습니다.');
+                            }
+                        });
+                    });
+                }
+            };
+        </script>
+    </th:block>
+</body>
+</html>

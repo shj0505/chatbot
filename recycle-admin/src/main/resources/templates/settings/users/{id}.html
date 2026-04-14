@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" xmlns:th="http://www.thymeleaf.org"
+      layout:decorate="~{layout/layout}">
+
+<section layout:fragment="content">
+
+  <form name="reqForm"
+        th:action="@{/settings/users/update}"
+        method="post"
+        class="fw-bold">
+
+    <div class="container">
+      <div class="row">
+        <!-- audit area -->
+        <div th:replace="common/components :: auditArea"></div>
+      </div>
+
+      <div class="row mb-3">
+        <label class="form-label" for="id">ID *</label>
+        <div class="input-group w-50">
+          <input id="id" class="form-control" name="id" th:value="${id}"
+                 readonly="readonly"/>
+        </div>
+      </div>
+
+      <div class="row mb-3">
+        <label class="form-label" for="nickname">닉네임</label>
+        <div class="input-group w-50">
+          <input type="text" name="nickname" id="nickname" class="form-control" placeholder="닉네임" readonly="readonly">
+          <div class="invalid-feedback field-nickname"></div>
+        </div>
+      </div>
+
+      <div class="row mb-3">
+        <label class="form-label" for="email">Email *</label>
+        <div class="input-group w-50">
+          <input id="email" type="email" class="form-control" name="email"/>
+          <div class="invalid-feedback fw-bold">
+            에러 메세지
+          </div>
+        </div>
+      </div>
+
+      <div class="row mb-3">
+        <label class="form-label" for="roleIds">권한 *</label>
+        <div class="input-group w-50">
+          <select class="form-control" multiple name="roles">
+            <option th:each="role : ${roles}" th:value="${role.id}"
+                    th:text="${role.id}"></option>
+          </select>
+          <div class="invalid-feedback fw-bold">
+            에러 메세지
+          </div>
+        </div>
+      </div>
+
+      <!-- 활성화 -->
+      <div class="row mb-3">
+        <label class="form-label" for="inlineRadio1">비활성화 여부 *</label>
+        <div class="input-group w-25">
+          <select class="form-select" name="accountDisabled">
+            <option value="true">비활성화</option>
+            <option value="false">활성화</option>
+          </select>
+          <div class="invalid-feedback fw-bold">
+            에러 메세지
+          </div>
+        </div>
+      </div>
+
+      <!-- 계정잠김 -->
+      <div class="row mb-3">
+        <label class="form-label" for="accountLocked1">계정잠김 여부 *</label>
+        <div class="input-group w-25">
+          <select class="form-select" name="accountLocked">
+            <option value="true">Locked</option>
+            <option value="false">Unlocked</option>
+          </select>
+          <div class="invalid-feedback fw-bold">
+            에러 메세지
+          </div>
+        </div>
+      </div>
+
+      <div class="row mb-3">
+        <label class="form-label" for="loginFailCnt">로그인 실패 회수</label>
+        <div class="input-group w-25">
+          <input id="loginFailCnt" type="text" class="form-control" name="loginFailCnt"/>
+          <div class="invalid-feedback fw-bold">
+            에러 메세지
+          </div>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  <div class="row">
+    <div class="col">
+      <button class="btn btn-outline-secondary" title="이전 화면으로 이동" onclick="formControl.goPrev();">
+        <i class="bi bi-arrow-left"></i>
+      </button>
+      <button class="btn btn-outline-secondary" title="목록 화면으로 이동" onclick="formControl.gotoList();">
+        <i class="bi bi-justify"></i>
+      </button>
+    </div>
+    <div class="col">
+      <button type="button" class="btn btn-primary float-end" onclick="formControl.update();">
+        <i class="bi bi-save2"></i> 저장
+      </button>
+    </div>
+  </div>
+</section>
+
+<section layout:fragment="script">
+  <script th:inline="javascript">
+    // 환경 변수
+    const ENV = {
+        baseUrl: /*[[@{/settings/users}]]*/ '/settings/users',
+        apiUrl: /*[[@{/api/settings/users}]]*/ '/api/settings/users',
+        msg: {
+            updated: '정보가 수정되었습니다.',
+            confirmGoBack: '이전 화면으로 이동하시겠습니까?'
+        }
+    };
+
+    // 폼 컨트롤
+    const formControl = {
+        init: function() {
+            this.getInfo();
+        },
+
+        getInfo: function() {
+            const f = document.reqForm;
+            $.ajax({
+                method: 'GET',
+                url: ENV.apiUrl + '/' + f.id.value,
+                success: function(res) {
+                    showAudit(res.id, res.createdBy, rc.util.formatDate(res.createdAt),
+                        res.updatedBy, rc.util.formatDate(res.updatedAt));
+
+                    f.email.value = res.email;
+                    f.nickname.value = res.nickname;
+
+                    if (res.roles && res.roles.length > 0) {
+                        res.roles.forEach((role) => {
+                            let opt = $(f.roles).find('option[value=' + role.id + ']')[0];
+                            opt.selected = true;
+                        });
+                    }
+
+                    f.accountDisabled.value = res.accountDisabled;
+                    f.accountLocked.value = res.accountLocked;
+                    f.loginFailCnt.value = res.loginFailCnt;
+                }
+            });
+        },
+
+        update: function() {
+            const f = document.reqForm;
+            const obj = $(f).serializeObject();
+            $('.is-invalid').removeClass('is-invalid');
+
+            $.ajax({
+                method: 'PATCH',
+                url: ENV.apiUrl + '/update',
+                data: obj,
+                success: function(res) {
+                    if (confirm(`'${res.id}' ${ENV.msg.updated}\n${ENV.msg.confirmGoBack}`)) {
+                        history.back();
+                    }
+                },
+                statusCode: {
+                    422: function(res) {
+                        $(res.responseJSON).each((idx, oj) => {
+                            let target = $(f).find('[name=' + oj.field + ']');
+                            target.addClass('is-invalid');
+                            target.parent().find('.invalid-feedback').text(oj.defaultMessage);
+                        });
+                    }
+                }
+            });
+        },
+
+        goPrev: function() {
+            history.back();
+        },
+
+        gotoList: function() {
+            location.href = ENV.baseUrl;
+        }
+    };
+
+  </script>
+</section>
+
+</html>

@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" xmlns:th="http://www.thymeleaf.org"
+      layout:decorate="~{layout/layout}">
+
+<section layout:fragment="content">
+
+  <form autocomplete="off" method="get" name="reqForm" th:action="@{/board/faqs}"
+        th:object="${reqVO}">
+
+    <!-- hidden parameters -->
+    <input type="hidden" name="sort" th:field="*{sort}"/>
+    <input type="hidden" name="page" th:field="*{page}"/>
+
+    <div class="row p-2 border-secondary border-top border-1">
+      <div class="col-5">
+        <label class="col-sm-2 col-form-label" for="searchCategoryType">분류</label>
+        <select class="form-select d-inline w-25" th:field="*{searchCategoryType}"
+                id="searchCategoryType">
+          <option value="" selected>선택</option>
+          <option th:each="type : ${T(app.module.core.config.application.enums.FaqCategoryType).values()}"
+                  th:value="${type}" th:text="${type.desc}"></option>
+        </select>
+      </div>
+      <div class="col">
+        <label class="col-sm-3 col-form-label" for="searchVisible">노출여부</label>
+        <select class="form-select d-inline w-25" th:field="*{searchVisible}"
+                id="searchVisible">
+          <option value="" selected>전체</option>
+          <option value="true">Y</option>
+          <option value="false">N</option>
+        </select>
+      </div>
+      <div class="col text-end">
+        <button type="button" class="btn btn-outline-secondary"
+                onclick="formControl.search();">
+          <i class="bi bi-search"></i>
+        </button>
+        <button type="button" class="btn btn-outline-secondary" onclick="formControl.reset();">
+          초기화
+        </button>
+      </div>
+    </div>
+
+    <div class="row p-2 mb-2 border-secondary border-bottom border-1">
+      <div class="col-5">
+        <label class="col-sm-2 col-form-label" for="searchQuestion">질문</label>
+        <input type="text" class="form-control d-inline"
+               th:field="*{searchQuestion}" placeholder="질문을 입력하세요."
+               style="width: 250px;">
+      </div>
+      <div class="col-5">
+        <label class="col-sm-2 col-form-label" for="searchAnswer">답변</label>
+        <input type="text" class="form-control d-inline"
+               th:field="*{searchAnswer}" placeholder="답변을 입력하세요."
+               style="width: 250px;">
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col text-start">
+        <div class="fw-bolder text-muted">
+          TOTAL. <span id="totalElements"></span>
+        </div>
+      </div>
+      <div class="col text-end">
+        <i class="bi bi-list-ol"></i> <label>
+        <select
+            class="form-select form-select-sm" name="size" id="pageSize"
+            th:field="*{size}"
+            onchange="formControl.search()">
+          <option
+              th:each="item : ${pageRows}"
+              th:value="${item.codeValue}" th:text="${item.codeText}"></option>
+        </select>
+      </label>
+      </div>
+    </div>
+
+    <table class="table">
+      <thead>
+      <tr>
+        <th scope="col">#</th>
+        <th scope="col">
+          <a href="#" class="order-able"
+             data-sort-field="categoryType">분류</a>
+        </th>
+        <th scope="col">
+          <a href="#" class="order-able"
+             data-sort-field="question">질문</a>
+        </th>
+        <th scope="col">
+          <a href="#" class="order-able"
+             data-sort-field="answer">답변</a>
+        </th>
+        <th scope="col">
+          <a href="#" class="order-able text-center d-inline-block w-100"
+             data-sort-field="visible">노출여부</a>
+        </th>
+
+        <th scope="col">
+          <a href="#" class="order-able"
+             data-sort-field="updatedBy">최근 수정자</a>
+        </th>
+        <th scope="col">
+          <a href="#" class="order-able"
+             data-sort-field="updatedAt">최근 수정일</a>
+        </th>
+      </tr>
+      </thead>
+      <tbody class="sortable" id="listTBody">
+
+      </tbody>
+    </table>
+
+  </form>
+
+  <div class="row paging"></div>
+
+  <div class="row">
+    <div class="col text-start">
+
+    </div>
+    <div class="col text-end">
+    </div>
+  </div>
+</section>
+
+<section layout:fragment="script">
+  <script th:inline="javascript">
+    // 환경 설정
+    const ENV = {
+        baseUrl: /*[[@{/board/faqs}]]*/ '/board/faqs',
+        apiUrl: /*[[@{/api/board/faqs}]]*/ '/api/board/faqs',
+        defaultSort: 'id,DESC',
+        currentSort: rc.util.getUrlParam('sort') || 'id,DESC'
+    };
+
+    // 폼 컨트롤러
+    const formControl = {
+        init: function() {
+            this.bindEvents();
+            this.loadList(document.reqForm.page.value || 0);
+        },
+
+        bindEvents: function() {
+            // 이벤트 바인딩
+        },
+
+        loadList: function(pageNo) {
+            const f = document.reqForm;
+            f.page.value = pageNo;
+
+            ajaxUtil.getNoLoading(ENV.apiUrl, $(f).serializeObject(), function(response) {
+                viewControl.renderList(response, pageNo);
+            });
+        },
+
+        search: function() {
+            const f = document.reqForm;
+            f.method = 'GET';
+            f.submit();
+        },
+
+        reset: function() {
+            const f = document.reqForm;
+            f.searchCategoryType.value = '';
+            f.searchQuestion.value = '';
+            f.searchAnswer.value = '';
+            f.searchVisible.value = '';
+        }
+    };
+
+    // 뷰 컨트롤러
+    const viewControl = {
+        renderList: function(response, pageNo) {
+            const f = document.reqForm;
+            rc.logger.debug('FAQ list loaded', response);
+
+            $('#totalElements').text(response.totalElements);
+
+            const tbody = $('#listTBody');
+            tbody.empty();
+
+            if (response.content && response.content.length > 0) {
+                $(response.content).each(function(idx, ct) {
+                    tbody.append(
+                        '<tr data-order-no="' + ct.orderNo + '" data-id="' + ct.id + '">' +
+                        '<th scope="row">' + (idx + (pageNo * f.size.value) + 1) + '</th>' +
+                        '<td>' + (ct.categoryType ? ct.categoryType.desc : '') + '</td>' +
+                        '<td>' + ct.question + '</td>' +
+                        '<td>' + ct.answer + '</td>' +
+                        '<td class="text-secondary text-center">' + (ct.visible ? 'Y' : 'N') + '</td>' +
+                        '<td>' + (ct.updatedBy || '') + '</td>' +
+                        '<td>' + rc.util.formatDateTime(ct.updatedAt) + '</td>' +
+                        '</tr>'
+                    );
+                });
+            } else {
+                tbody.append('<tr><td colspan="7" class="text-center text-muted">게시물이 존재하지 않습니다.</td></tr>');
+            }
+
+            viewControl.renderPagination(response, pageNo);
+            viewControl.initSorting();
+        },
+
+        renderPagination: function(response, pageNo) {
+            const f = document.reqForm;
+            const paging = $('.paging');
+            paging.empty();
+            paging.append(
+                uiUtil.getPagingUI(pageNo, f.size.value, response.totalPages, function(movePageNo) {
+                    f.page.value = movePageNo;
+                    formControl.search();
+                })
+            );
+        },
+
+        initSorting: function() {
+            const f = document.reqForm;
+            uiUtil.addSortNotation(f.sort.value, function(targetPage, targetSort) {
+                f.page.value = targetPage;
+                f.sort.value = targetSort;
+                formControl.search();
+            });
+        }
+    };
+
+
+
+  </script>
+</section>
+
+</html>

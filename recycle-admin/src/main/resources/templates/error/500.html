@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" xmlns:th="http://www.thymeleaf.org"
+      layout:decorate="~{layout/layout-error}">
+
+<head>
+  <title>500 - 서버 오류</title>
+</head>
+
+<body>
+
+<section layout:fragment="content">
+  <div class="error-card">
+    <div class="error-header">
+      <i class="bi bi-exclamation-triangle-fill"></i>
+      <h1>500 - 서버 오류</h1>
+    </div>
+    <div class="error-body">
+      <p>서버 내부에서 오류가 발생했습니다.</p>
+
+      <!-- 상세 정보 표시 (개발 모드) -->
+      <div th:if="${showDetails}" class="error-detail">
+        <div class="mb-2">
+          <strong>Error:</strong> <span th:text="${error}">Unknown Error</span>
+        </div>
+        <div class="mb-2">
+          <strong>Message:</strong> <span th:text="${message}">에러가 발생했습니다.</span>
+        </div>
+        <div th:if="${exception}" class="mb-2">
+          <strong>Exception:</strong> <span th:text="${exception}"></span>
+        </div>
+        <div th:if="${trace}">
+          <strong>Stack Trace:</strong>
+          <pre style="font-size:10px; max-height:200px; overflow:auto; background:#f1f1f1; padding:8px; margin-top:4px;" th:text="${trace}"></pre>
+        </div>
+      </div>
+
+      <!-- 공통 에러 메시지 (운영 모드) -->
+      <div th:unless="${showDetails}" class="error-detail">
+        <p class="mb-0">관리자에게 문의해주세요.</p>
+      </div>
+    </div>
+    <div class="error-footer">
+      <button class="btn btn-secondary" type="button" onclick="history.go(-1)">
+        <i class="bi bi-arrow-left"></i> 이전으로
+      </button>
+      <a class="btn btn-primary" th:href="@{/}">
+        <i class="bi bi-house"></i> 홈으로
+      </a>
+    </div>
+  </div>
+</section>
+
+</body>
+
+</html>

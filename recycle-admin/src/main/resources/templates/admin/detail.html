@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/layout}">
+<head>
+    <title>관리자 상세</title>
+</head>
+<body>
+    <div layout:fragment="content">
+        <div class="row">
+            <div class="col-md-8 offset-md-2">
+                <h2 class="mb-4">관리자 상세</h2>
+
+                <div class="card" th:if="${admin != null}">
+                    <div class="card-body">
+                        <form id="adminForm">
+                            <input type="hidden" id="adminId" th:value="${admin.id}">
+                            <div class="mb-3">
+                                <label for="loginId" class="form-label">아이디</label>
+                                <input type="text" class="form-control" id="loginId" th:value="${admin.loginId}" readonly>
+                            </div>
+                            <div class="mb-3">
+                                <label for="nickname" class="form-label required">닉네임</label>
+                                <input type="text" class="form-control" id="nickname" name="nickname" th:value="${admin.nickname}" required>
+                            </div>
+                            <div class="mb-3">
+                                <label for="email" class="form-label">이메일</label>
+                                <input type="email" class="form-control" id="email" name="email" th:value="${admin.email}">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">계정 상태</label>
+                                <div>
+                                    <span th:if="${admin.accountLock}" class="badge bg-danger">계정 잠금</span>
+                                    <span th:unless="${admin.accountLock}" class="badge bg-success">정상</span>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">역할</label>
+                                <div th:each="role : ${roles}">
+                                    <div class="form-check" th:with="hasRole=${admin.adminRoles != null && @tmplUtil.hasRole(admin.adminRoles, role.id)}">
+                                        <input class="form-check-input" type="checkbox" name="roleIds"
+                                               th:value="${role.id}" th:id="${'role_' + role.id}"
+                                               th:checked="${hasRole}">
+                                        <label class="form-check-label" th:for="${'role_' + role.id}"
+                                               th:text="${role.id + (role.description != null ? ' (' + role.description + ')' : '')}">Role</label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">등록일</label>
+                                <input type="text" class="form-control" th:value="${#temporals.format(admin.createdAt, 'yyyy-MM-dd HH:mm:ss')}" readonly>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-primary" id="btnUpdate">수정</button>
+                                <button type="button" class="btn btn-danger" id="btnDelete">삭제</button>
+                                <a th:href="@{/settings/admins}" class="btn btn-secondary">목록</a>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="alert alert-warning" th:if="${admin == null}">
+                    관리자를 찾을 수 없습니다.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <th:block layout:fragment="script">
+        <script th:inline="javascript">
+            // 환경 변수
+            const ENV = {
+                listUrl: /*[[@{/settings/admins}]]*/ '/settings/admins',
+                apiUrl: /*[[@{/api/settings/admins}]]*/ '/api/settings/admins'
+            };
+
+            // 폼 컨트롤
+            const formControl = {
+                init: function() {
+                    this.bindEvents();
+                    rc.form.errorInit('#adminForm');
+                },
+
+                bindEvents: function() {
+                    $('#btnUpdate').on('click', this.update);
+                    $('#btnDelete').on('click', this.remove);
+                },
+
+                getData: function() {
+                    return {
+                        id: $('#adminId').val(),
+                        nickname: $('#nickname').val(),
+                        email: $('#email').val(),
+                        roleIds: uiUtil.getCheckedValues('roleIds')
+                    };
+                },
+
+                update: function() {
+                    rc.form.errorInit('#adminForm');
+
+                    ajaxUtil.put(ENV.apiUrl + '/update', formControl.getData(),
+                        function(response) {
+                            alert('수정되었습니다.');
+                            location.reload();
+                        }
+                    );
+                },
+
+                remove: function() {
+                    rc.util.confirm('정말 삭제하시겠습니까?', function() {
+                        const id = $('#adminId').val();
+
+                        // form data로 전송 (ids 파라미터)
+                        $.ajax({
+                            type: 'POST',
+                            url: ENV.apiUrl + '/remove',
+                            data: { ids: id },
+                            beforeSend: function(xhr) {
+                                xhr.setRequestHeader(ajaxUtil._csrfHeader, ajaxUtil._csrfToken);
+                            },
+                            success: function() {
+                                alert('삭제되었습니다.');
+                                location.href = ENV.listUrl;
+                            },
+                            error: function() {
+                                alert('삭제 중 오류가 발생했습니다.');
+                            }
+                        });
+                    });
+                }
+            };
+        </script>
+    </th:block>
+</body>
+</html>

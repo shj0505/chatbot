@@ -1,0 +1,41 @@
+# Build
+target/
+build/
+*.class
+*.jar
+*.war
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.project
+.classpath
+
+# Logs
+logs/
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+nul
+
+# Gradle
+.gradle/
+gradle/
+
+# Maven
+.mvn/
+
+# H2 Database
+*.mv.db
+*.trace.db
+
+# Temp
+*.tmp
+*.bak
+*.swp

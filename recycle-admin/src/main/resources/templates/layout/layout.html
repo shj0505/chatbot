@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" xmlns:th="http://www.thymeleaf.org"
+      th:label="${currentURI != null ? currentURI.id + '-label' : ''}" data-theme="light">
+
+<head th:replace="~{common/components :: head}"></head>
+
+<body class="admin-classic">
+<!-- Sidebar -->
+<aside th:replace="~{common/components :: sidebar}"></aside>
+
+<!-- Main Wrapper -->
+<div class="main-wrapper">
+  <!-- Top Header -->
+  <header th:replace="~{common/components :: topHeader}"></header>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <div th:replace="~{common/components :: breadcrumb}"></div>
+    <div th:replace="~{common/components :: pageHeading}"></div>
+    <div th:replace="~{common/components :: operationMessage}"></div>
+
+    <section layout:fragment="content" class="content-section">
+      page content
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <div th:replace="~{common/components :: footer}"></div>
+</div>
+
+<div th:replace="~{common/components :: loadingBar}"></div>
+
+<section layout:fragment="script"></section>
+
+</body>
+</html>

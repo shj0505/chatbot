@@ -1,0 +1,170 @@
+# ==============================================
+# Spring Boot Application Configuration
+# ==============================================
+spring:
+  profiles:
+    active: local
+
+  # AWS S3 Auto-configuration 비활성화 (개발 환경)
+  autoconfigure:
+    exclude:
+      - io.awspring.cloud.autoconfigure.s3.S3AutoConfiguration
+      - io.awspring.cloud.autoconfigure.s3.S3TransferManagerAutoConfiguration
+
+  # Message & i18n
+  messages:
+    basename: "messages/message,messages/exception,messages/validation,messages/uri,messages/operation,messages/security-message,messages/operation-log"
+    encoding: "UTF-8"
+
+  # Pagination
+  data:
+    web:
+      pageable:
+        max-page-size: 2147483647
+
+  # Static Resources
+  mvc:
+    static-path-pattern: /assets/**
+  web:
+    resources:
+      static-locations: classpath:/assets/
+
+  # Thymeleaf
+  thymeleaf:
+    prefix: classpath:/templates/
+    suffix: .html
+    cache: false
+    mode: HTML
+    encoding: UTF-8
+
+  # Database (H2 default)
+  datasource:
+    url: jdbc:h2:~/recycle-admin/h2/app-h2;AUTO_SERVER=TRUE
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+
+  # JPA/Hibernate
+  jpa:
+    hibernate:
+      ddl-auto: update
+      use-new-id-generator-mappings: true
+    properties:
+      hibernate:
+        show_sql: true
+        format_sql: true
+        use_sql_comments: true
+        use_nationalized_character_data: true
+        highlight_sql: true
+        query:
+          mutation_strategy:
+            global_temporary:
+              create_tables: false
+              drop_tables: false
+          fail_on_pagination_over_collection_fetch: true
+    open-in-view: false
+
+  # File Upload
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 50MB
+      file-size-threshold: 1MB
+
+  # Mail
+  mail:
+    host:
+    port: 465
+    username:
+    password:
+    properties:
+      mail:
+        smtp:
+          auth: true
+          ssl:
+            enable: true
+
+# ==============================================
+# Application Configuration
+# ==============================================
+app:
+  # 에러 상세 표시 설정
+  # true: 상세 에러 메시지 표시 (개발용), false: 공통 에러 메시지만 표시 (운영용)
+  error:
+    show-details: true
+  admin:
+    password:
+      validity:
+        period:
+          days: 90
+      change:
+        notice:
+          period:
+            days: 7
+    auth:
+      fail:
+        permit: 5
+    session:
+      validity:
+        period:
+          seconds: 3600
+      maximum:
+        num: 1
+
+# ==============================================
+# File Upload Path
+# ==============================================
+path:
+  upload:
+    public: ${user.home}/recycle-admin/upload/public
+    tmpdir: ${user.home}/recycle-admin/upload/tmpdir
+
+# ==============================================
+# Encryption
+# ==============================================
+encrypt:
+  aes:
+    key:
+    iv:
+
+# ==============================================
+# Excel
+# ==============================================
+excel:
+  password: "excelPwd1@#$"
+
+# ==============================================
+# MyBatis
+# ==============================================
+mybatis:
+  mapper-locations: classpath:/mappers/**/*Mapper.xml
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+# ==============================================
+# Logging
+# ==============================================
+logging:
+  file:
+    path: ./logs
+  level:
+    app.recycle: DEBUG
+    org.springframework: INFO
+    org.hibernate.orm.jdbc.bind: trace
+
+# ==============================================
+# Server
+# ==============================================
+server:
+  port: 8081
+  error:
+    # 에러 상세 표시 설정
+    # always: 항상 표시, never: 표시 안함, on_param: ?trace=true 파라미터 있을 때만
+    include-message: always
+    include-stacktrace: never
+    include-exception: false
+    include-binding-errors: always
+    # whitelabel 에러 페이지 사용 여부 (false면 커스텀 에러 페이지 사용)
+    whitelabel:
+      enabled: false
+  forward-headers-strategy: native

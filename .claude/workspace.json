@@ -1,0 +1,49 @@
+{
+  "name": "chatbot",
+  "createdAt": "2026-04-14T10:23:56",
+  "activeProject": "recycle-admin",
+  "projectSet": "admin-front-api",
+  "git": {
+    "platform": "github",
+    "remoteUrl": "https://github.com/shj0505/chatbot",
+    "defaultBranch": "main"
+  },
+  "baseTemplates": {
+    "admin": "http://code.etribe.co.kr/smart-technology/esb/readmin.git",
+    "front": "http://code.etribe.co.kr/smart-technology/esb/refront.git",
+    "api": "http://code.etribe.co.kr/smart-technology/esb/reapi.git"
+  },
+  "projects": {
+    "recycle-admin": {
+      "enabled": true,
+      "path": "./recycle-admin",
+      "port": 8081,
+      "type": "admin"
+    },
+    "recycle-front": {
+      "enabled": true,
+      "path": "./recycle-front",
+      "port": 8082,
+      "type": "front",
+      "authMode": "form"
+    },
+    "recycle-api": {
+      "enabled": true,
+      "path": "./recycle-api",
+      "port": 8080,
+      "type": "api"
+    }
+  },
+  "database": {
+    "type": "h2",
+    "url": "jdbc:h2:file:./data/recycledb"
+  },
+  "sharedDomains": {
+    "User": ["admin", "front"],
+    "Role": ["admin", "front"],
+    "Privilege": ["admin"],
+    "Article": ["admin", "front"],
+    "Notice": ["admin", "front"],
+    "UICode": ["admin", "front"]
+  }
+}

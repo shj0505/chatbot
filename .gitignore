@@ -1,0 +1,30 @@
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Build
+**/build/
+**/target/
+**/out/
+
+# Gradle
+.gradle/
+**/gradle/wrapper/gradle-wrapper.jar
+
+# Logs
+**/logs/
+**/*.log
+
+# Local config
+**/application-local.yml
+**/.env
+
+# Database
+**/data/
+*.db
+*.mv.db
+
+# OS
+.DS_Store
+Thumbs.db

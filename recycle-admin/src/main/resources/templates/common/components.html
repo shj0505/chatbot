@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.w3.org/1999/xhtml">
+
+<!--
+  ██ ██   ██ ███████  █████  ██████  ██
+ ██  ██   ██ ██      ██   ██ ██   ██  ██
+██   ███████ █████   ███████ ██   ██   ██
+ ██  ██   ██ ██      ██   ██ ██   ██  ██
+  ██ ██   ██ ███████ ██   ██ ██████  ██
+-->
+<head th:fragment="head">
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}"/>
+  <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}"/>
+  <meta name="robots" content="noindex, nofollow"/>
+
+  <title th:if="${currentURI != null}" th:text="${currentURI.ogTitle}"></title>
+  <meta th:if="${currentURI != null}" name="title" th:content="${currentURI.ogTitle}"/>
+  <meta th:if="${currentURI != null}" name="description" th:content="${currentURI.ogDesc}"/>
+  <meta th:if="${currentURI != null}" name="keywords" th:content="${currentURI.ogKeywords}"/>
+  <meta th:if="${currentURI != null}" property="og:title" th:content="${currentURI.ogTitle}"/>
+  <meta th:if="${currentURI != null}" property="og:description" th:content="${currentURI.ogDesc}"/>
+  <meta th:if="${currentURI != null}" property="og:keywords" th:content="${currentURI.ogKeywords}"/>
+  <meta th:if="${currentURI != null}" property="og:image" th:content="${currentURI.ogImage}"/>
+
+  <link rel="stylesheet" th:href="@{/assets/library/bootstrap/bootstrap.min.css}"/>
+  <link rel="stylesheet" th:href="@{/assets/library/bootstrap/bootstrap-icons.css}"/>
+  <link rel="stylesheet" th:href="@{/assets/css/admin-classic.css}"/>
+  <script th:src="@{/assets/library/jquery/jquery-3.6.0.min.js}"></script>
+
+  <link rel="stylesheet" th:href="@{/assets/library/jquery-ui/jquery-ui.min.css}"/>
+  <script th:src="@{/assets/library/jquery-ui/jquery-ui.min.js}"></script>
+
+  <link rel="stylesheet" th:href="@{/assets/library/bootstrap-treeview/bootstrap-treeview.min.css}">
+  <script type="text/javascript" th:src="@{/assets/library/bootstrap-treeview/bootstrap-treeview.min.js}"></script>
+
+  <link rel="stylesheet" th:href="@{/assets/library/flatpickr/flatpickr.min.css}">
+  <link rel="stylesheet" th:href="@{/assets/library/flatpickr/flatpickr.dark.css}">
+  <script th:src="@{/assets/library/flatpickr/flatpickr.min.js}"></script>
+
+  <script th:src="@{/assets/ui/navbar/recycle-navbar.js}"></script>
+  <link rel="stylesheet" th:href="@{/assets/ui/navbar/recycle-navbar.css}"/>
+
+  <script th:src="@{/assets/library/jsUri/Uri.js}"></script>
+  <script th:src="@{/assets/library/jsRender/jsrender.min.js}"></script>
+  <script th:src="@{/assets/library/bootstrap/bootstrap.min.js}"></script>
+  <script th:src="@{/assets/js/ajaxUtil.js}"></script>
+  <script th:src="@{/assets/js/commonUtil.js}"></script>
+  <script th:src="@{/assets/js/uiUtil.js}"></script>
+  <script th:src="@{/assets/library/jquery/jquery-serializeObject.min.js}"></script>
+
+  <script th:inline="javascript" th:each="flashMsg : ${session.flashAlertMessages}"
+          th:if="${session.flashAlertMessages != null}">
+      $(function () {
+          const flashAlertMessage = [[${flashMsg}]];
+          if (flashAlertMessage) {
+              alert(flashAlertMessage);
+          }
+      });
+  </script>
+
+  <script th:inline="javascript" th:if="${session.flashAlertMessages != null}">
+      [[${#session.removeAttribute('flashAlertMessages')}]]
+  </script>
+
+  <script th:inline="javascript" th:if="${S3URL != null}">
+    // AWS - S3 Bucket 을 사용하는 경우, 인라인 경로 참조를 위해 선언
+    const S3URL = [[${S3URL}]];
+  </script>
+
+  <script>
+    // Dark mode toggle - head에 정의하여 전역 사용
+    function toggleTheme() {
+      const html = document.documentElement;
+      const currentTheme = html.getAttribute('data-theme') || 'light';
+      const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+      html.setAttribute('data-theme', newTheme);
+      localStorage.setItem('theme', newTheme);
+      updateThemeIcon(newTheme);
+    }
+
+    function updateThemeIcon(theme) {
+      const icon = document.querySelector('.theme-toggle i');
+      if (icon) {
+        icon.className = theme === 'dark' ? 'bi bi-sun-fill' : 'bi bi-moon-fill';
+      }
+    }
+
+    // Apply saved theme on load
+    (function() {
+      const savedTheme = localStorage.getItem('theme') || 'light';
+      document.documentElement.setAttribute('data-theme', savedTheme);
+    })();
+
+    document.addEventListener('DOMContentLoaded', function() {
+      updateThemeIcon(localStorage.getItem('theme') || 'light');
+    });
+  </script>
+</head>
+
+<body>
+
+<!--
+  ██ ███    ██  █████  ██    ██ ██                 ██   ██ ███████  █████  ██████  ███████ ██████
+ ██  ████   ██ ██   ██ ██    ██  ██                ██   ██ ██      ██   ██ ██   ██ ██      ██   ██
+██   ██ ██  ██ ███████ ██    ██   ██     █████     ███████ █████   ███████ ██   ██ █████   ██████
+ ██  ██  ██ ██ ██   ██  ██  ██   ██                ██   ██ ██      ██   ██ ██   ██ ██      ██   ██
+  ██ ██   ████ ██   ██   ████   ██                 ██   ██ ███████ ██   ██ ██████  ███████ ██   ██
+-->
+<nav class="navbar navbar-dark bg-dark navbar-expand-lg mb-3" th:fragment="header">
+  <div class="container-fluid">
+    <a class="navbar-brand" href="#"><i class="bi bi-server fs-4"></i></a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
+            data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false"
+            aria-label="Toggle navigation">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav me-auto mb-2 mb-lg-0" th:if="${topNode != null}">
+        <li class="nav-item">
+          <a class="nav-link active" aria-current="page" th:href="${topNode.uri}" th:text="#{uri}">Home</a>
+        </li>
+
+        <li class="nav-item" th:each="menu : ${topNode.children}" th:if="${menu.showOnNavi}"
+            th:classappend="${#lists.size(menu.children) > 0} ? 'dropdown'">
+
+          <!-- 자식 children 가 없는 경우 -->
+          <a th:if="${#lists.size(menu.children) == 0}" class="nav-link"
+             th:classappend="${currentURI != null && currentURI.id == menu.id}? 'active'" th:href="${menu.uri}"
+             th:text="${#messages.msg(menu.id)}">메뉴명</a>
+
+          <!-- 자식 children 가 있는 경우 -->
+          <th:block th:if="${#lists.size(menu.children) > 0}">
+            <a class="nav-link dropdown-toggle"
+               th:classappend="${@tmplUtil.containsCurrentURI(menuHierarchy, menu.id)}? 'active'"
+               th:href="${menu.uri}" th:text="${#messages.msg(menu.id)}"
+               roleDto="button"
+               data-bs-toggle="dropdown" aria-expanded="false">메뉴명</a>
+
+            <th:block th:insert="~{this :: subMenuFrag}" th:with="subMenus = ${menu.children}, addSubMenuClass = false">
+            </th:block>
+          </th:block>
+        </li>
+
+        <!-- submenu fragment -->
+        <th:block th:fragment="subMenuFrag">
+          <ul th:if="${@tmplUtil.shouldDisplaySubNodes(subMenus)}" class="dropdown-menu"
+              aria-labelledby="navbarDropdown" th:classappend="${addSubMenuClass ? 'submenu' : ''}">
+            <li th:each="child : ${subMenus}" th:if="${child.showOnNavi}">
+              <a class="dropdown-item"
+                 th:classappend="${@tmplUtil.containsCurrentURI(menuHierarchy, child.id)}? 'active'"
+                 th:href="${@tmplUtil.shouldDisplaySubNodes(child.children) ? 'javascript:void(0)' : child.uri}">
+                [[${#messages.msg(child.id)}]]
+                <i th:if="${@tmplUtil.shouldDisplaySubNodes(child.children)}" class="bi bi-arrow-right-circle-fill"></i>
+              </a>
+
+              <th:block th:insert="~{this :: subMenuFrag}" th:with="subMenus = ${child.children}, addSubMenuClass = true">
+              </th:block>
+            </li>
+          </ul>
+        </th:block>
+      </ul>
+      <div class="d-flex">
+        <span class="text-white me-1" th:text="#{greeting} + ','">안녕하세요</span>
+        <a href="#" class="d-flex align-items-center text-white link-dark text-decoration-none dropdown-toggle"
+           id="dropdownUser2" data-bs-toggle="dropdown" aria-expanded="false">
+          <strong sec:authentication="name">로그인 사용자명</strong>
+        </a>
+        <ul class="dropdown-menu text-small shadow" aria-labelledby="dropdownUser2" style="left:auto;right:0;">
+          <li th:each="authority : ${#authentication.getAuthorities()}">
+            <span class="dropdown-item text-muted" th:text="${authority}"></span>
+          </li>
+          <li>
+            <hr class="dropdown-divider">
+          </li>
+          <li><a class="dropdown-item" href="/logout">Sign out</a></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!--
+███████ ██ ██████  ███████ ██████   █████  ██████
+██      ██ ██   ██ ██      ██   ██ ██   ██ ██   ██
+███████ ██ ██   ██ █████   ██████  ███████ ██████
+     ██ ██ ██   ██ ██      ██   ██ ██   ██ ██   ██
+███████ ██ ██████  ███████ ██████  ██   ██ ██   ██
+-->
+<aside th:fragment="sidebar" class="sidebar">
+  <div class="sidebar-header">
+    <h1><i class="bi bi-server"></i> ADMIN SYSTEM</h1>
+    <span>Management Console</span>
+  </div>
+  <nav class="nav-menu" th:if="${topNode != null}">
+    <!-- Home -->
+    <div class="menu-group">
+      <a th:href="${topNode.uri}" class="menu-item" th:classappend="${currentURI != null && currentURI.id == topNode.id}? 'active'">
+        <i class="bi bi-house"></i><span th:text="#{uri}">Home</span>
+      </a>
+    </div>
+
+    <!-- Menu Groups (1depth) -->
+    <th:block th:each="menu : ${topNode.children}" th:if="${menu.showOnNavi}">
+      <!-- Menu without children (single item) -->
+      <div th:if="${#lists.size(menu.children) == 0 || !@tmplUtil.shouldDisplaySubNodes(menu.children)}" class="menu-group">
+        <a class="menu-item" th:classappend="${currentURI != null && currentURI.id == menu.id}? 'active'"
+           th:href="${menu.uri}">
+          <i class="bi bi-circle"></i><span th:text="${#messages.msg(menu.id)}">Menu</span>
+        </a>
+      </div>
+
+      <!-- Menu with children (collapsible group) -->
+      <div th:if="${#lists.size(menu.children) > 0 && @tmplUtil.shouldDisplaySubNodes(menu.children)}" class="menu-group">
+        <div class="menu-group-title" th:classappend="${@tmplUtil.containsCurrentURI(menuHierarchy, menu.id)}? 'active'">
+          <span class="menu-group-label" th:text="${#messages.msg(menu.id)}">Menu Group</span>
+          <i class="bi bi-chevron-down toggle-icon"></i>
+        </div>
+        <div class="menu-items">
+          <!-- 2depth -->
+          <th:block th:each="child : ${menu.children}" th:if="${child.showOnNavi}">
+            <!-- 2depth without children -->
+            <a th:if="${#lists.size(child.children) == 0 || !@tmplUtil.shouldDisplaySubNodes(child.children)}"
+               class="menu-item" th:classappend="${currentURI != null && currentURI.id == child.id}? 'active'"
+               th:href="${child.uri}">
+              <i class="bi bi-caret-right-fill"></i><span th:text="${#messages.msg(child.id)}">Submenu</span>
+            </a>
+            <!-- 2depth with children (3depth exists) -->
+            <div th:if="${#lists.size(child.children) > 0 && @tmplUtil.shouldDisplaySubNodes(child.children)}" class="menu-sub-group">
+              <div class="menu-sub-title" th:classappend="${@tmplUtil.containsCurrentURI(menuHierarchy, child.id)}? 'active'">
+                <span class="menu-sub-label"><i class="bi bi-caret-right-fill"></i><span th:text="${#messages.msg(child.id)}">Submenu</span></span>
+                <i class="bi bi-chevron-down toggle-icon"></i>
+              </div>
+              <div class="menu-sub-items">
+                <!-- 3depth -->
+                <th:block th:each="grandChild : ${child.children}" th:if="${grandChild.showOnNavi}">
+                  <a class="menu-item depth3" th:classappend="${currentURI != null && currentURI.id == grandChild.id}? 'active'"
+                     th:href="${grandChild.uri}">
+                    <i class="bi bi-dot"></i><span th:text="${#messages.msg(grandChild.id)}">Sub-submenu</span>
+                  </a>
+                </th:block>
+              </div>
+            </div>
+          </th:block>
+        </div>
+      </div>
+    </th:block>
+  </nav>
+</aside>
+
+<script>
+  // 사이드바 메뉴 토글 (jQuery ready 이후 이벤트 위임 방식)
+  $(function() {
+    $(document).on('click', '.menu-group-title', function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var $items = $(this).next('.menu-items');
+      var $icon = $(this).find('.toggle-icon');
+
+      if ($items.is(':hidden')) {
+        $items.slideDown(200);
+        $icon.removeClass('bi-chevron-right').addClass('bi-chevron-down');
+      } else {
+        $items.slideUp(200);
+        $icon.removeClass('bi-chevron-down').addClass('bi-chevron-right');
+      }
+    });
+
+    $(document).on('click', '.menu-sub-title', function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var $items = $(this).next('.menu-sub-items');
+      var $icon = $(this).find('.toggle-icon');
+
+      if ($items.is(':hidden')) {
+        $items.slideDown(200);
+        $icon.removeClass('bi-chevron-right').addClass('bi-chevron-down');
+      } else {
+        $items.slideUp(200);
+        $icon.removeClass('bi-chevron-down').addClass('bi-chevron-right');
+      }
+    });
+  });
+</script>
+
+<!--
+████████  ██████  ██████      ██   ██ ███████  █████  ██████  ███████ ██████
+   ██    ██    ██ ██   ██     ██   ██ ██      ██   ██ ██   ██ ██      ██   ██
+   ██    ██    ██ ██████      ███████ █████   ███████ ██   ██ █████   ██████
+   ██    ██    ██ ██          ██   ██ ██      ██   ██ ██   ██ ██      ██   ██
+   ██     ██████  ██          ██   ██ ███████ ██   ██ ██████  ███████ ██   ██
+-->
+<header th:fragment="topHeader" class="top-header">
+  <div class="header-left">
+    <button type="button" class="sidebar-toggle" onclick="document.body.classList.toggle('sidebar-collapsed')">
+      <i class="bi bi-list"></i>
+    </button>
+  </div>
+  <div class="header-right">
+    <button type="button" class="theme-toggle" onclick="toggleTheme()" title="Toggle Dark Mode">
+      <i class="bi bi-moon-fill"></i>
+    </button>
+    <div class="user-dropdown dropdown">
+      <a href="#" class="dropdown-toggle" id="userDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+        <i class="bi bi-person-circle"></i>
+        <span sec:authentication="name">User</span>
+      </a>
+      <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userDropdown">
+        <li th:each="authority : ${#authentication.getAuthorities()}">
+          <span class="dropdown-item text-muted" th:text="${authority}"></span>
+        </li>
+        <li><hr class="dropdown-divider"></li>
+        <li><a class="dropdown-item" href="/logout"><i class="bi bi-box-arrow-right"></i> Sign out</a></li>
+      </ul>
+    </div>
+  </div>
+</header>
+
+<!--
+██████  ██████  ███████  █████  ██████   ██████ ██████  ██    ██ ███    ███ ██████
+██   ██ ██   ██ ██      ██   ██ ██   ██ ██      ██   ██ ██    ██ ████  ████ ██   ██
+██████  ██████  █████   ███████ ██   ██ ██      ██████  ██    ██ ██ ████ ██ ██████
+██   ██ ██   ██ ██      ██   ██ ██   ██ ██      ██   ██ ██    ██ ██  ██  ██ ██   ██
+██████  ██   ██ ███████ ██   ██ ██████   ██████ ██   ██  ██████  ██      ██ ██████
+-->
+<div th:fragment="breadcrumb" class="breadcrumb-wrapper">
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+      <li class="breadcrumb-item" th:each="item, status : ${menuHierarchy}"
+          th:classappend="${status.last}? 'active'">
+        <!-- 마지막 항목(현재 페이지)은 링크 없이 텍스트만 -->
+        <th:block th:if="${status.last}">
+          <i th:if="${status.first}" class="bi bi-house-fill"></i>
+          <span th:text="${@tmplUtil.getUriTitle(item)}"></span>
+        </th:block>
+        <!-- 마지막이 아닌 항목은 링크 표시 -->
+        <th:block th:unless="${status.last}">
+          <!-- 첫 번째 항목(Home)은 항상 / 로 링크 -->
+          <a th:if="${status.first}" th:href="@{/}">
+            <i class="bi bi-house-fill"></i>
+          </a>
+          <!-- 중간 항목: URI가 없거나 '#'이면 그룹 메뉴(링크 없음), 있으면 링크 표시 -->
+          <th:block th:unless="${status.first}">
+            <a th:if="${item.uri != null and item.uri != '' and item.uri != '#'}" th:href="${item.uri}">
+              <span th:text="${@tmplUtil.getUriTitle(item)}"></span>
+            </a>
+            <span th:if="${item.uri == null or item.uri == '' or item.uri == '#'}" th:text="${@tmplUtil.getUriTitle(item)}"></span>
+          </th:block>
+        </th:block>
+      </li>
+    </ol>
+  </nav>
+</div>
+
+<!--
+██████   █████   ██████  ███████     ██   ██ ███████  █████  ██████  ██ ███    ██  ██████
+██   ██ ██   ██ ██       ██          ██   ██ ██      ██   ██ ██   ██ ██ ████   ██ ██
+██████  ███████ ██   ███ █████       ███████ █████   ███████ ██   ██ ██ ██ ██  ██ ██   ███
+██      ██   ██ ██    ██ ██          ██   ██ ██      ██   ██ ██   ██ ██ ██  ██ ██ ██    ██
+██      ██   ██  ██████  ███████     ██   ██ ███████ ██   ██ ██████  ██ ██   ████  ██████
+-->
+<div th:fragment="pageHeading" class="page-heading">
+  <h1 class="page-title">
+    <i class="bi bi-list"></i>
+    <span th:if="${currentURI != null}" th:text="${#messages.msg(currentURI.id)}"></span>
+  </h1>
+</div>
+
+<!--
+ ██████  ██████  ███████ ██████   █████  ████████ ██  ██████  ███    ██     ███    ███ ███████  ██████
+██    ██ ██   ██ ██      ██   ██ ██   ██    ██    ██ ██    ██ ████   ██     ████  ████ ██      ██
+██    ██ ██████  █████   ██████  ███████    ██    ██ ██    ██ ██ ██  ██     ██ ████ ██ ███████ ██   ███
+██    ██ ██      ██      ██   ██ ██   ██    ██    ██ ██    ██ ██  ██ ██     ██  ██  ██      ██ ██    ██
+ ██████  ██      ███████ ██   ██ ██   ██    ██    ██  ██████  ██   ████     ██      ██ ███████  ██████
+-->
+<div th:fragment="operationMessage" th:if="${not #strings.isEmpty(operationMessage)}" class="row">
+  <div class="alert alert-info fw-bold" th:utext="${operationMessage}">
+  </div>
+</div>
+
+<!--
+██       ██████   █████  ██████  ██ ███    ██  ██████
+██      ██    ██ ██   ██ ██   ██ ██ ████   ██ ██
+██      ██    ██ ███████ ██   ██ ██ ██ ██  ██ ██   ███
+██      ██    ██ ██   ██ ██   ██ ██ ██  ██ ██ ██    ██
+███████  ██████  ██   ██ ██████  ██ ██   ████  ██████
+-->
+<div th:fragment="loadingBar" id="loadingBar" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.3); z-index:9999;">
+  <div style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); text-align:center;">
+    <div class="spinner-border text-primary" role="status" style="width:3rem; height:3rem;">
+      <span class="visually-hidden">Loading...</span>
+    </div>
+    <p class="mt-2 text-white">처리중...</p>
+  </div>
+</div>
+
+<!--
+███████  ██████   ██████  ████████ ███████ ██████
+██      ██    ██ ██    ██    ██    ██      ██   ██
+█████   ██    ██ ██    ██    ██    █████   ██████
+██      ██    ██ ██    ██    ██    ██      ██   ██
+██       ██████   ██████     ██    ███████ ██   ██
+-->
+<footer th:fragment="footer" class="main-footer">
+  <div class="footer-content">
+    <span>&copy; 2022-Present All rights reserved</span>
+  </div>
+</footer>
+
+<!-- AUDIT area -->
+<div class="alert alert-info audit-area" role="alert" style="visibility:hidden;" th:fragment="auditArea">
+  <p class="mb-0">
+    <i class="bi bi-info-circle-fill"></i>
+    <mark class="audit-target">Role</mark>
+    <small class="text-body-secondary">is</small>
+    <small class="text-body-secondary">created by</small> <u class="createdBy">someone</u>
+    <small
+        class="text-body-secondary">at</small> <small
+      class="text-body-secondary createdAt">YYYY-MM-DD HH:mm</small>
+    <small class="text-body-secondary">and lastly updated by</small> <u class="updatedBy">someone</u>
+    <small
+        class="text-body-secondary">at</small> <small
+      class="text-body-secondary updatedAt">YYYY-MM-DD HH:mm</small>
+  </p>
+</div>
+
+</body>
+
+</html>

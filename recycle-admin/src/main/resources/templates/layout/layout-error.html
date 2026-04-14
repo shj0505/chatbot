@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow"/>
+  <title>Error</title>
+  <link rel="stylesheet" th:href="@{/assets/library/bootstrap/bootstrap.min.css}"/>
+  <link rel="stylesheet" th:href="@{/assets/library/bootstrap/bootstrap-icons.css}"/>
+  <link rel="stylesheet" th:href="@{/assets/css/admin-classic.css}"/>
+  <style>
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #c0392b 0%, #8e44ad 100%);
+    }
+    .error-container {
+      width: 100%;
+      max-width: 500px;
+      padding: 20px;
+    }
+    .error-card {
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+      overflow: hidden;
+    }
+    .error-header {
+      background: var(--bg-sidebar);
+      color: #fff;
+      padding: 24px;
+      text-align: center;
+    }
+    .error-header i {
+      font-size: 64px;
+      margin-bottom: 12px;
+      display: block;
+      color: #e74c3c;
+    }
+    .error-header h1 {
+      font-size: 24px;
+      margin: 0;
+      font-weight: bold;
+    }
+    .error-body {
+      padding: 24px;
+    }
+    .error-body p {
+      font-size: 13px;
+      color: #666;
+      margin-bottom: 16px;
+    }
+    .error-body .error-detail {
+      background: #f8f9fa;
+      border: 1px solid #e9ecef;
+      border-radius: 4px;
+      padding: 12px;
+      font-size: 12px;
+      color: #495057;
+    }
+    .error-body .error-detail strong {
+      color: #212529;
+    }
+    .error-footer {
+      padding: 16px 24px;
+      background: #f8f9fa;
+      text-align: center;
+    }
+    .error-footer .btn {
+      font-size: 13px;
+    }
+  </style>
+</head>
+
+<body>
+<div class="error-container">
+  <section layout:fragment="content">
+    <p>Error content goes here</p>
+  </section>
+</div>
+</body>
+</html>

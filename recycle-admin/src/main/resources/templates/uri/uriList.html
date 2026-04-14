@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" xmlns:th="http://www.thymeleaf.org"
+      layout:decorate="~{layout/layout}">
+
+<section layout:fragment="content">
+  <!-- 상단 필터/검색 영역 -->
+  <div class="row mb-3">
+    <div class="col-auto">
+      <select class="form-select form-select-sm" id="parentFilter" onchange="tableControl.loadData();">
+        <option value="">전체 (상위메뉴)</option>
+        <option value="ROOT">최상위</option>
+      </select>
+    </div>
+    <div class="col-auto">
+      <select class="form-select form-select-sm" id="showOnNaviFilter" onchange="tableControl.loadData();">
+        <option value="">전체 (노출여부)</option>
+        <option value="true">노출</option>
+        <option value="false">비노출</option>
+      </select>
+    </div>
+    <div class="col-auto">
+      <div class="input-group input-group-sm">
+        <input type="text" class="form-control" id="searchKeyword" placeholder="ID, 메뉴명, URI 검색...">
+        <button class="btn btn-outline-secondary" type="button" onclick="tableControl.search();">
+          <i class="bi bi-search"></i>
+        </button>
+      </div>
+    </div>
+    <div class="col text-end">
+      <button type="button" class="btn btn-sm btn-primary" onclick="formControl.newItem();">
+        <i class="bi bi-plus-lg"></i> 메뉴 추가
+      </button>
+    </div>
+  </div>
+
+  <!-- 메인 컨텐츠: 테이블 + 사이드 폼 -->
+  <div class="row">
+    <!-- 테이블 영역 -->
+    <div class="col" id="tableArea">
+      <div class="table-responsive border rounded" style="height: 500px; overflow-y: auto;">
+        <table class="table table-hover table-sm mb-0" id="dataTable">
+          <thead class="table-dark sticky-top">
+            <tr>
+              <th class="sortable" data-sort="text" style="cursor:pointer;">
+                메뉴명 <i class="bi bi-chevron-expand sort-icon"></i>
+              </th>
+              <th class="sortable" data-sort="uri" style="cursor:pointer;">
+                URI <i class="bi bi-chevron-expand sort-icon"></i>
+              </th>
+              <th class="sortable" data-sort="parentId" style="cursor:pointer;">
+                상위메뉴 <i class="bi bi-chevron-expand sort-icon"></i>
+              </th>
+              <th class="sortable" data-sort="orderNo" style="cursor:pointer;">
+                순서 <i class="bi bi-chevron-expand sort-icon"></i>
+              </th>
+              <th>노출</th>
+              <th>역할</th>
+            </tr>
+          </thead>
+          <tbody id="dataTableBody">
+          </tbody>
+        </table>
+      </div>
+      <div class="mt-2 text-muted small">
+        <span id="totalCount">0</span>건
+      </div>
+    </div>
+
+    <!-- 사이드 폼 영역 -->
+    <div class="col-auto" id="formArea" style="width: 400px;">
+      <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center py-2">
+          <span id="formTitle">메뉴 정보</span>
+          <button type="button" class="btn btn-sm btn-link p-0" onclick="formControl.toggleForm();" title="폼 접기/펼치기">
+            <i class="bi bi-chevron-right" id="toggleIcon"></i>
+          </button>
+        </div>
+        <div class="card-body" id="formContent" style="max-height: 600px; overflow-y: auto;">
+          <form name="formDto" id="dataForm">
+            <input type="hidden" name="appType" th:value="${appType}"/>
+            <input type="hidden" name="orderNo" value=""/>
+
+            <div class="mb-3">
+              <label class="form-label" for="uri">URI <span class="text-danger">*</span></label>
+              <input type="text" id="uri" name="uri" class="form-control form-control-sm" placeholder="/path 경로를 입력하세요" onkeyup="formControl.uriKeyup(this);"/>
+              <div class="invalid-feedback field-uri"></div>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label" for="id">ID</label>
+              <input type="text" id="id" name="id" class="form-control form-control-sm" placeholder="자동 생성" readonly/>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label" for="text">메뉴명 <span class="text-danger">*</span></label>
+              <input type="text" id="text" name="text" class="form-control form-control-sm" placeholder="메뉴명을 입력하세요"/>
+              <div class="invalid-feedback field-text"></div>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label">상위 메뉴</label>
+              <div class="input-group input-group-sm">
+                <input type="text" id="parentIdDisplay" class="form-control" placeholder="상위 메뉴 선택" readonly/>
+                <input type="hidden" name="parentId" id="parentId" value=""/>
+                <button class="btn btn-outline-secondary" type="button" onclick="parentModal.show();">
+                  <i class="bi bi-search"></i>
+                </button>
+                <button class="btn btn-outline-danger" type="button" onclick="formControl.clearParent();" title="상위 메뉴 초기화">
+                  <i class="bi bi-x"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label" for="showOnNavi">메뉴 노출</label>
+              <select class="form-select form-select-sm" id="showOnNavi" name="showOnNavi">
+                <option value="true">노출</option>
+                <option value="false">비노출</option>
+              </select>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label">역할</label>
+              <div class="border rounded p-2" style="max-height: 120px; overflow-y: auto;">
+                <div th:each="role : ${roles}" class="form-check">
+                  <input class="form-check-input" type="checkbox" name="roles" th:value="${role.id}" th:id="'role_' + ${role.id}">
+                  <label class="form-check-label small" th:for="'role_' + ${role.id}">
+                    <code th:text="${role.id}"></code>
+                    <span class="text-muted" th:if="${role.description}" th:text="'(' + ${role.description} + ')'"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- OG 메타 태그 (접기/펼치기) -->
+            <div class="mb-3">
+              <a class="text-decoration-none small" data-bs-toggle="collapse" href="#ogSection" role="button" aria-expanded="false">
+                <i class="bi bi-chevron-down"></i> OG 메타 태그
+              </a>
+              <div class="collapse mt-2" id="ogSection">
+                <div class="mb-2">
+                  <label class="form-label small" for="ogTitle">og:title</label>
+                  <input type="text" id="ogTitle" name="ogTitle" class="form-control form-control-sm"/>
+                </div>
+                <div class="mb-2">
+                  <label class="form-label small" for="ogDesc">og:description</label>
+                  <input type="text" id="ogDesc" name="ogDesc" class="form-control form-control-sm"/>
+                </div>
+                <div class="mb-2">
+                  <label class="form-label small" for="ogKeywords">og:keywords</label>
+                  <input type="text" id="ogKeywords" name="ogKeywords" class="form-control form-control-sm"/>
+                </div>
+                <div class="mb-2">
+                  <label class="form-label small" for="ogImage">og:image</label>
+                  <input type="text" id="ogImage" name="ogImage" class="form-control form-control-sm" placeholder="이미지 URL"/>
+                </div>
+              </div>
+            </div>
+
+            <!-- 스키마 태그 (FRONT만 표시) -->
+            <div class="mb-3" th:if="${appType.name() == 'FRONT'}">
+              <a class="text-decoration-none small" data-bs-toggle="collapse" href="#schemaSection" role="button" aria-expanded="false">
+                <i class="bi bi-chevron-down"></i> 스키마 (JSON-LD)
+              </a>
+              <div class="collapse mt-2" id="schemaSection">
+                <div class="mb-2">
+                  <label class="form-label small" for="schemaType">스키마 타입</label>
+                  <input type="text" id="schemaType" name="schemaType" class="form-control form-control-sm" placeholder="WebPage, AboutPage, CollectionPage, Product"/>
+                  <small class="text-muted">Schema.org 타입 (예: WebPage, AboutPage, CollectionPage, Product)</small>
+                </div>
+                <div class="mb-2">
+                  <label class="form-label small" for="schemaData">스키마 데이터 (JSON)</label>
+                  <textarea id="schemaData" name="schemaData" class="form-control form-control-sm" rows="4" placeholder='{ "brand": "JDKAT", "offers": { ... } }'></textarea>
+                  <small class="text-muted">JSON-LD에 병합할 추가 속성 (선택사항)</small>
+                </div>
+              </div>
+            </div>
+
+            <!-- audit area -->
+            <div th:replace="common/components :: auditArea"></div>
+
+            <div class="d-grid gap-2 mt-3">
+              <button type="button" class="btn btn-primary" onclick="formControl.save();">
+                <i class="bi bi-check-lg"></i> 저장
+              </button>
+              <button type="button" class="btn btn-danger" onclick="formControl.remove();" id="btnDelete" style="display:none;">
+                <i class="bi bi-trash"></i> 삭제
+              </button>
+              <button type="button" class="btn btn-outline-secondary" onclick="formControl.reset();">
+                <i class="bi bi-arrow-counterclockwise"></i> 초기화
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 상위 메뉴 선택 모달 -->
+  <div class="modal fade" id="parentModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">상위 메뉴 선택</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <input type="text" class="form-control form-control-sm" id="parentSearchKeyword" placeholder="메뉴명, URI 검색..." onkeypress="if(event.which===13) parentModal.search();">
+          </div>
+          <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
+            <table class="table table-hover table-sm">
+              <thead class="table-dark sticky-top">
+                <tr>
+                  <th>메뉴명</th>
+                  <th>URI</th>
+                  <th>ID</th>
+                </tr>
+              </thead>
+              <tbody id="parentTableBody">
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script th:inline="javascript">
+    const ENV = {
+      apiUrl: /*[[@{/api/uri}]]*/ '/api/uri',
+      appType: /*[[${appType}]]*/ 'ADMIN',
+      msg: {
+        saveSuccess: '저장되었습니다.',
+        removeSuccess: '삭제되었습니다.',
+        removeConfirm: '정말 삭제하시겠습니까?',
+        selectFirst: '항목을 선택해주세요.',
+        requiredText: '메뉴명은 필수입니다.'
+      }
+    };
+
+    const state = {
+      sortBy: 'orderNo',
+      sortDir: 'asc',
+      selectedId: null,
+      formCollapsed: false,
+      isCreate: true,
+      allItems: []
+    };
+
+    const tableControl = {
+      init: function() {
+        this.loadData();
+        this.bindEvents();
+      },
+
+      bindEvents: function() {
+        $('#searchKeyword').on('keypress', (e) => {
+          if (e.which === 13) this.search();
+        });
+
+        $('.sortable').on('click', function() {
+          const sortBy = $(this).data('sort');
+          if (state.sortBy === sortBy) {
+            state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
+          } else {
+            state.sortBy = sortBy;
+            state.sortDir = 'asc';
+          }
+          tableControl.updateSortIcons();
+          tableControl.loadData();
+        });
+      },
+
+      updateSortIcons: function() {
+        $('.sortable .sort-icon').removeClass('bi-chevron-up bi-chevron-down').addClass('bi-chevron-expand');
+        const icon = state.sortDir === 'asc' ? 'bi-chevron-up' : 'bi-chevron-down';
+        $(`.sortable[data-sort="${state.sortBy}"] .sort-icon`).removeClass('bi-chevron-expand').addClass(icon);
+      },
+
+      search: function() {
+        this.loadData();
+      },
+
+      loadData: function() {
+        const params = {
+          parentId: $('#parentFilter').val(),
+          showOnNavi: $('#showOnNaviFilter').val(),
+          keyword: $('#searchKeyword').val(),
+          sortBy: state.sortBy,
+          sortDir: state.sortDir
+        };
+
+        $.ajax({
+          type: 'GET',
+          url: ENV.apiUrl + '/' + ENV.appType + '/list',
+          data: params,
+          success: (data) => {
+            state.allItems = data.content;
+            this.renderTable(data.content);
+            this.updateParentFilter(data.parentIds);
+            $('#totalCount').text(data.totalElements);
+          }
+        });
+      },
+
+      updateParentFilter: function(parentIds) {
+        const currentVal = $('#parentFilter').val();
+        const select = $('#parentFilter');
+        select.find('option:not(:first):not(:nth-child(2))').remove();
+
+        parentIds.forEach(parentId => {
+          const parent = state.allItems.find(item => item.id === parentId);
+          const displayText = parent ? parent.text : parentId;
+          select.append(`<option value="${parentId}">${displayText}</option>`);
+        });
+
+        select.val(currentVal);
+      },
+
+      renderTable: function(items) {
+        const tbody = $('#dataTableBody');
+        tbody.empty();
+
+        if (items.length === 0) {
+          tbody.append('<tr><td colspan="6" class="text-center text-muted py-4">데이터가 없습니다.</td></tr>');
+          return;
+        }
+
+        items.forEach(item => {
+          const parent = state.allItems.find(p => p.id === item.parentId);
+          const parentText = parent ? parent.text : (item.parentId || '-');
+          const roleCount = item.roleIds ? item.roleIds.length : 0;
+
+          const row = $(`
+            <tr data-id="${item.id}" style="cursor:pointer;" class="${state.selectedId === item.id ? 'table-active' : ''}">
+              <td>${item.text || ''}</td>
+              <td><code>${item.uri || '-'}</code></td>
+              <td><small class="text-muted">${parentText}</small></td>
+              <td>${item.orderNo || ''}</td>
+              <td>
+                ${item.showOnNavi
+                  ? '<span class="badge bg-success">노출</span>'
+                  : '<span class="badge bg-secondary">비노출</span>'}
+              </td>
+              <td><span class="badge bg-secondary">${roleCount}</span></td>
+            </tr>
+          `);
+
+          row.on('click', () => {
+            state.selectedId = item.id;
+            tbody.find('tr').removeClass('table-active');
+            row.addClass('table-active');
+            formControl.loadItem(item.id);
+          });
+
+          tbody.append(row);
+        });
+      }
+    };
+
+    const formControl = {
+      toggleForm: function() {
+        state.formCollapsed = !state.formCollapsed;
+        if (state.formCollapsed) {
+          $('#formContent').slideUp();
+          $('#toggleIcon').removeClass('bi-chevron-right').addClass('bi-chevron-left');
+          $('#formArea').css('width', 'auto');
+        } else {
+          $('#formContent').slideDown();
+          $('#toggleIcon').removeClass('bi-chevron-left').addClass('bi-chevron-right');
+          $('#formArea').css('width', '400px');
+        }
+      },
+
+      newItem: function() {
+        this.reset();
+        $('#formTitle').text('메뉴 추가');
+        state.isCreate = true;
+        $('#id').val('');
+        $('#btnDelete').hide();
+        if (state.formCollapsed) this.toggleForm();
+        $('#text').focus();
+      },
+
+      loadItem: function(id) {
+        $.ajax({
+          type: 'GET',
+          url: ENV.apiUrl + '/' + ENV.appType + '/' + id,
+          success: (response) => {
+            const item = response.item;
+            this.fillForm(item);
+            $('#formTitle').text('메뉴 수정');
+            state.isCreate = false;
+            $('#btnDelete').show();
+            if (state.formCollapsed) this.toggleForm();
+          }
+        });
+      },
+
+      fillForm: function(item) {
+        const f = document.formDto;
+        f.id.value = item.id || '';
+        f.text.value = item.text || '';
+        f.uri.value = item.uri || '';
+        f.orderNo.value = item.orderNo || '';
+        f.parentId.value = item.parentId || '';
+        f.showOnNavi.value = item.showOnNavi !== false ? 'true' : 'false';
+        f.ogTitle.value = item.ogTitle || '';
+        f.ogDesc.value = item.ogDesc || '';
+        f.ogKeywords.value = item.ogKeywords || '';
+        f.ogImage.value = item.ogImage || '';
+
+        // 스키마 필드 (FRONT만)
+        if (f.schemaType) f.schemaType.value = item.schemaType || '';
+        if (f.schemaData) f.schemaData.value = item.schemaData || '';
+
+        // 상위 메뉴 표시
+        if (item.parentId) {
+          const parent = state.allItems.find(p => p.id === item.parentId);
+          $('#parentIdDisplay').val(parent ? parent.text : item.parentId);
+        } else {
+          $('#parentIdDisplay').val('');
+        }
+
+        // 역할 체크박스 설정
+        $('input[name="roles"]').prop('checked', false);
+        if (item.roleIds && item.roleIds.length > 0) {
+          item.roleIds.forEach(roleId => {
+            $(`input[name="roles"][value="${roleId}"]`).prop('checked', true);
+          });
+        }
+
+        showAudit(item.id, item.createdBy, item.createdAt, item.updatedBy, item.updatedAt);
+        this.clearValidation();
+      },
+
+      reset: function() {
+        const f = document.formDto;
+        f.reset();
+        f.id.value = '';
+        f.orderNo.value = '';
+        f.parentId.value = '';
+        $('#parentIdDisplay').val('');
+        $('input[name="roles"]').prop('checked', false);
+        $('#formTitle').text('메뉴 정보');
+        $('#btnDelete').hide();
+        state.selectedId = null;
+        state.isCreate = true;
+        $('#dataTableBody tr').removeClass('table-active');
+        $('.audit-area').hide();
+        this.clearValidation();
+      },
+
+      clearParent: function() {
+        $('#parentId').val('');
+        $('#parentIdDisplay').val('');
+      },
+
+      clearValidation: function() {
+        $('#dataForm input').removeClass('is-invalid');
+        $('#dataForm .invalid-feedback').text('');
+      },
+
+      validate: function() {
+        this.clearValidation();
+        let isValid = true;
+        const f = document.formDto;
+
+        if (!f.text.value.trim()) {
+          $('#text').addClass('is-invalid');
+          $('.field-text').text(ENV.msg.requiredText);
+          isValid = false;
+        }
+        return isValid;
+      },
+
+      save: function() {
+        if (!this.validate()) return;
+
+        const f = document.formDto;
+        const formData = new FormData(f);
+
+        // 체크박스 배열 처리 - 기존 roles 제거 후 체크된 것만 추가
+        formData.delete('roles');
+        $('input[name="roles"]:checked').each(function() {
+          formData.append('roles', $(this).val());
+        });
+
+        $.ajax({
+          type: 'POST',
+          processData: false,
+          contentType: false,
+          url: ENV.apiUrl + '/save',
+          data: formData,
+          beforeSend: function(xhr) {
+            xhr.setRequestHeader(ajaxUtil._csrfHeader, ajaxUtil._csrfToken);
+          },
+          success: (response) => {
+            alert(response.message);
+            state.selectedId = response.item;
+            tableControl.loadData();
+            setTimeout(() => {
+              this.loadItem(response.item);
+            }, 100);
+          },
+          statusCode: {
+            422: (response) => {
+              const fieldErrors = response.responseJSON.fieldErrors;
+              fieldErrors.forEach(error => {
+                $(`#${error.field}`).addClass('is-invalid');
+                $(`.field-${error.field}`).text(error.message);
+              });
+            }
+          }
+        });
+      },
+
+      remove: function() {
+        if (!state.selectedId) {
+          alert(ENV.msg.selectFirst);
+          return;
+        }
+        if (!confirm(ENV.msg.removeConfirm)) return;
+
+        $.ajax({
+          type: 'POST',
+          url: ENV.apiUrl + '/remove',
+          data: { id: state.selectedId },
+          beforeSend: function(xhr) {
+            xhr.setRequestHeader(ajaxUtil._csrfHeader, ajaxUtil._csrfToken);
+          },
+          success: (response) => {
+            alert(response.message);
+            this.reset();
+            tableControl.loadData();
+          }
+        });
+      },
+
+      uriKeyup: function(oj) {
+        let v = $.trim(oj.value);
+        if (!v) {
+          $('#id').val('');
+          return;
+        }
+        v = 'uri.' + ENV.appType.toLowerCase() + v;
+        v = v.replaceAll('/', '.');
+        $('#id').val(v);
+      }
+    };
+
+    const parentModal = {
+      modal: null,
+
+      init: function() {
+        this.modal = new bootstrap.Modal(document.getElementById('parentModal'));
+      },
+
+      show: function() {
+        this.loadItems();
+        this.modal.show();
+      },
+
+      loadItems: function() {
+        const keyword = $('#parentSearchKeyword').val();
+        $.ajax({
+          type: 'GET',
+          url: ENV.apiUrl + '/' + ENV.appType + '/list',
+          data: { keyword: keyword, sortBy: 'text', sortDir: 'asc' },
+          success: (data) => {
+            this.renderTable(data.content);
+          }
+        });
+      },
+
+      search: function() {
+        this.loadItems();
+      },
+
+      renderTable: function(items) {
+        const tbody = $('#parentTableBody');
+        tbody.empty();
+
+        items.forEach(item => {
+          // 자기 자신은 선택 불가
+          if (item.id === state.selectedId) return;
+
+          const row = $(`
+            <tr style="cursor:pointer;">
+              <td>${item.text || ''}</td>
+              <td><code>${item.uri || '-'}</code></td>
+              <td><small class="text-muted">${item.id}</small></td>
+            </tr>
+          `);
+
+          row.on('click', () => {
+            this.select(item.id, item.text);
+          });
+
+          tbody.append(row);
+        });
+      },
+
+      select: function(id, text) {
+        $('#parentId').val(id);
+        $('#parentIdDisplay').val(text);
+        this.modal.hide();
+      }
+    };
+
+    $(function() {
+      tableControl.init();
+      parentModal.init();
+    });
+  </script>
+</section>
+
+</html>

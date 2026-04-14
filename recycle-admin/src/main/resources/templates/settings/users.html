@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" xmlns:th="http://www.thymeleaf.org"
+      layout:decorate="~{layout/layout}">
+
+<section layout:fragment="content">
+
+  <form method="post" name="reqForm" th:action="@{/settings/users}" th:object="${reqVO}">
+
+    <!-- hidden parameters -->
+    <input type="hidden" name="sort" th:field="*{sort}"/>
+    <input type="hidden" name="page" th:field="*{page}"/>
+
+    <div class="row p-2 mb-2 border-secondary border-top border-bottom border-1">
+      <div class="col-5">
+        <label class="col-sm-2 col-form-label" for="searchField">검색필드</label>
+        <select class="form-select d-inline w-25" th:field="*{searchField}" id="searchField">
+          <option value="" selected>선택</option>
+          <option value="id">ID</option>
+          <option value="email">Email</option>
+        </select>
+        <label>
+          <input type="text" class="form-control d-inline" th:field="*{searchValue}"
+                 placeholder="검색어를 입력하세요." style="width: 250px;">
+        </label>
+      </div>
+      <div class="col">
+        <label class="col-sm-2 col-form-label" for="searchRole">권한</label>
+        <select class="form-select d-inline w-50" th:field="*{searchRole}" id="searchRole">
+          <option value="" selected>전체</option>
+          <option th:each="role : ${roles}" th:value="${role.id}"
+                  th:text="${role.id}"></option>
+        </select>
+      </div>
+      <div class="col text-end">
+        <button type="button" class="btn btn-outline-secondary"
+                onclick="formControl.search();">
+          <i class="bi bi-search"></i>
+        </button>
+        <button type="button" class="btn btn-outline-secondary"
+                onclick="formControl.reset();">초기화
+        </button>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col text-start">
+        <div class="fw-bolder text-muted">
+          TOTAL. <span id="totalElements"></span>
+        </div>
+      </div>
+      <div class="col text-end">
+        <i class="bi bi-list-ol"></i>
+        <label>
+          <select class="form-select form-select-sm" name="size" id="pageSize"
+                  th:field="*{size}"
+                  onchange="formControl.search()">
+            <option
+                th:each="item : ${pageRows}"
+                th:value="${item.codeValue}" th:text="${item.codeText}"></option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <table class="table">
+      <thead>
+      <tr>
+        <th scope="col">#</th>
+        <th scope="col"><a href="#" class="order-able" data-sort-field="id">ID</a></th>
+        <th scope="col" class="text-secondary">권한</th>
+        <th scope="col"><a href="#" class="order-able" data-sort-field="nickname">닉네임</a></th>
+        <th scope="col"><a href="#" class="order-able" data-sort-field="signUpType">가입유형</a></th>
+        <th scope="col"><a href="#" class="order-able" data-sort-field="email">Email</a></th>
+        <th scope="col"><a href="#" class="order-able" data-sort-field="accountDisabled">활성화</a></th>
+        <th scope="col"><a href="#" class="order-able" data-sort-field="accountLocked">계정잠김</a></th>
+        <th scope="col"><a href="#" class="order-able" data-sort-field="createdAt">등록일</a></th>
+      </tr>
+      </thead>
+      <tbody id="listTBody">
+
+      </tbody>
+    </table>
+
+  </form>
+
+  <div class="row paging"></div>
+
+</section>
+
+<section layout:fragment="script">
+  <script th:inline="javascript">
+    // 환경 변수
+    const ENV = {
+        baseUrl: /*[[@{/settings/users}]]*/ '/settings/users',
+        apiUrl: /*[[@{/api/settings/users}]]*/ '/api/settings/users',
+        msg: {
+            removeChoose: /*[[#{operation.common.remove.choose}]]*/ '삭제할 항목을 선택하세요.',
+            removeAsk: /*[[#{operation.common.remove.ask}]]*/ '정말 삭제하시겠습니까?',
+            noData: '게시물이 존재하지 않습니다.'
+        }
+    };
+
+    // 뷰 컨트롤
+    const viewControl = {
+        renderList: function(content, pageNo, pageSize) {
+            const tbody = $('#listTBody');
+            tbody.empty();
+
+            if (!content.length) {
+                tbody.append(`
+                    <tr>
+                        <td colspan="9" class="text-center text-muted">${ENV.msg.noData}</td>
+                    </tr>
+                `);
+                return;
+            }
+
+            $(content).each((idx, ct) => {
+                tbody.append(`
+                    <tr data-id="${ct.id}">
+                        <th scope="row">${idx + (pageNo * pageSize) + 1}</th>
+                        <td><a href="javascript:formControl.goUpdate('${ct.id}')">${ct.id}</a></td>
+                        <td>${ct.roles.map(role => role.id).join(', ')}</td>
+                        <td>${ct.nickname}</td>
+                        <td>${ct.signUpType}</td>
+                        <td>${ct.email}</td>
+                        <td>${ct.accountDisabled ? 'N' : 'Y'}</td>
+                        <td>${ct.accountLocked ? 'Y' : 'N'}</td>
+                        <td>${rc.util.formatDate(ct.createdAt)}</td>
+                    </tr>
+                `);
+            });
+        },
+
+        renderPagination: function(pageNo, pageSize, totalPages) {
+            const paging = $('.paging');
+            paging.empty();
+            uiUtil.renderPagination('paging', {
+                number: pageNo,
+                totalPages: totalPages
+            }, formControl.loadList);
+        }
+    };
+
+    // 폼 컨트롤
+    const formControl = {
+        init: function() {
+            this.bindEvents();
+            this.loadList(0);
+        },
+
+        bindEvents: function() {
+            const f = document.reqForm;
+            // 페이지 사이즈 변경
+            $('#pageSize').on('change', function() {
+                formControl.search();
+            });
+        },
+
+        loadList: function(pageNo) {
+            const f = document.reqForm;
+            f.page.value = pageNo;
+            const dataObj = $(f).serializeObject();
+
+            $.ajax({
+                method: 'GET',
+                url: ENV.apiUrl,
+                data: dataObj,
+                success: function(response) {
+                    $('#totalElements').text(response.totalElements);
+
+                    viewControl.renderList(response.content, pageNo, f.size.value);
+                    viewControl.renderPagination(pageNo, f.size.value, response.totalPages);
+
+                    // 정렬 표시 적용
+                    uiUtil.applyListSortNotation(f.size.value, f.sort.value);
+                }
+            });
+        },
+
+        search: function() {
+            this.loadList(0);
+        },
+
+        reset: function() {
+            const f = document.reqForm;
+            f.searchField.value = '';
+            f.searchValue.value = '';
+            f.searchRole.value = '';
+        },
+
+        goUpdate: function(id) {
+            location.href = ENV.baseUrl + '/' + id;
+        },
+
+        toggleCheckbox: function(oj) {
+            $('input[name=checkedIds]').prop('checked', oj.checked);
+        },
+
+        remove: function() {
+            if (!$('input[name=checkedIds]').is(':checked')) {
+                alert(ENV.msg.removeChoose);
+                return;
+            }
+
+            if (!confirm(ENV.msg.removeAsk)) return;
+
+            const f = document.reqForm;
+            f.action = '/settings/admins/delete';
+            f.method = 'post';
+            f.submit();
+        },
+
+        downloadExcel: function() {
+            const f = document.reqForm;
+            f.action = '/settings/admins/excel';
+            f.sort.value = uiUtil.convertToPageableSortValue(f.sort.value);
+            f.method = 'post';
+            f.submit();
+        }
+    };
+
+  </script>
+</section>
+
+</html>

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" xmlns:th="http://www.thymeleaf.org"
+      layout:decorate="~{layout/layout}">
+
+<section layout:fragment="content">
+  <style>
+    label {display: inline-block; width: 130px;}
+    div {margin-bottom: 15px;}
+    .invalid-feedback {display: none; font-size: 12px; font-weight: bold;}
+    .is-invalid + .invalid-feedback {display: block;}
+  </style>
+
+  <div>
+    <form th:action="@{/user/register}" method="post" name="reqForm">
+      <div>
+        <label for="userId">아이디</label>
+        <input type="text" name="id" id="userId" placeholder="아이디">
+        <div class="invalid-feedback field-id"></div>
+      </div>
+      <div>
+        <label for="nickname">닉네임</label>
+        <input type="text" name="nickname" id="nickname" placeholder="닉네임">
+        <div class="invalid-feedback field-id"></div>
+      </div>
+      <div>
+        <label for="userPwd">비밀번호</label>
+        <input type="password" name="password" id="userPwd" placeholder="패스워드를 입력해주세요.">
+        <div class="invalid-feedback field-password"></div>
+      </div>
+      <div>
+        <label for="userPwdRe">비밀번호 재확인</label>
+        <input type="password" name="passwordRe" id="userPwdRe" placeholder="패스워드를 재입력해주세요.">
+        <div class="invalid-feedback field-passwordRe"></div>
+      </div>
+      <div>
+        <label for="userEmail">이메일</label>
+        <input type="text" name="email" id="userEmail" placeholder="이메일을 입력해주세요.">
+        <div class="invalid-feedback field-email"></div>
+      </div>
+    </form>
+    <button onclick="formControl.save()">가입하기</button>
+  </div>
+</section>
+
+<section layout:fragment="script">
+  <script th:inline="javascript">
+    // 환경 설정
+    const ENV = {
+        baseUrl: /*[[@{/user/register}]]*/ '/user/register',
+        apiUrl: /*[[@{/api/public/user/create}]]*/ '/api/public/user/create',
+        loginUrl: /*[[@{/login}]]*/ '/login'
+    };
+
+    // 폼 컨트롤러
+    const formControl = {
+        init: function() {
+            this.bindEvents();
+        },
+
+        bindEvents: function() {
+            // 이벤트 바인딩
+        },
+
+        save: function() {
+            const f = document.reqForm;
+            const obj = $(f).serializeObject();
+
+            // 기존 에러 메세지 초기화
+            rc.form.errorInit();
+
+            ajaxUtil.call(ENV.apiUrl, obj, function(res) {
+                alert('회원가입이 완료되었습니다.\n로그인 페이지로 이동합니다.');
+                location.href = ENV.loginUrl;
+            }, function(status, xhr) {
+                if (status === 400) {
+                    const resJson = xhr.responseJSON;
+                    alert(resJson.message);
+                }
+            });
+        }
+    };
+
+  </script>
+</section>
+
+</html>

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/layout}">
+<head>
+    <title>관리자 등록</title>
+</head>
+<body>
+    <div layout:fragment="content">
+        <div class="row">
+            <div class="col-md-8 offset-md-2">
+                <h2 class="mb-4">관리자 등록</h2>
+
+                <div class="card">
+                    <div class="card-body">
+                        <form id="adminForm">
+                            <div class="mb-3">
+                                <label for="loginId" class="form-label required">아이디</label>
+                                <input type="text" class="form-control" id="loginId" name="loginId">
+                                <div class="invalid-feedback"></div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="password" class="form-label required">비밀번호</label>
+                                <input type="password" class="form-control" id="password" name="password">
+                                <div class="invalid-feedback"></div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="nickname" class="form-label required">닉네임</label>
+                                <input type="text" class="form-control" id="nickname" name="nickname">
+                                <div class="invalid-feedback"></div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="email" class="form-label">이메일</label>
+                                <input type="email" class="form-control" id="email" name="email">
+                                <div class="invalid-feedback"></div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">역할</label>
+                                <div th:each="role : ${roles}">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="roleIds"
+                                               th:value="${role.id}" th:id="${'role_' + role.id}">
+                                        <label class="form-check-label" th:for="${'role_' + role.id}"
+                                               th:text="${role.name}">Role</label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-primary" id="btnCreate">등록</button>
+                                <a th:href="@{/settings/admins}" class="btn btn-secondary">취소</a>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <th:block layout:fragment="script">
+        <script th:inline="javascript">
+            // 환경 변수
+            const ENV = {
+                listUrl: /*[[@{/settings/admins}]]*/ '/settings/admins',
+                apiUrl: /*[[@{/api/settings/admins}]]*/ '/api/settings/admins'
+            };
+
+            // 폼 컨트롤
+            const formControl = {
+                init: function() {
+                    this.bindEvents();
+                    rc.form.errorInit('#adminForm');
+                },
+
+                bindEvents: function() {
+                    $('#btnCreate').on('click', this.create);
+                },
+
+                getData: function() {
+                    return {
+                        loginId: $('#loginId').val(),
+                        password: $('#password').val(),
+                        nickname: $('#nickname').val(),
+                        email: $('#email').val(),
+                        roleIds: uiUtil.getCheckedValues('roleIds')
+                    };
+                },
+
+                create: function() {
+                    rc.form.errorInit('#adminForm');
+
+                    ajaxUtil.call(ENV.apiUrl + '/create', formControl.getData(), function(response) {
+                        alert('등록되었습니다.');
+                        location.href = ENV.listUrl;
+                    });
+                }
+            };
+        </script>
+    </th:block>
+</body>
+</html>

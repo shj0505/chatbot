@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" xmlns:th="http://www.thymeleaf.org"
+      layout:decorate="~{layout/layout}">
+
+<section layout:fragment="content">
+
+  <form method="get" name="paramForm" th:action="@{/analysis/operationlog}"
+        th:object="${paramDto}" onsubmit="formControl.search();">
+    <!-- hidden parameters -->
+    <input type="hidden" name="page" th:value="${listOutput.pageable.pageNumber}"/>
+    <input type="hidden" name="sort" th:value="${listOutput.pageable.sort}"/>
+
+    <div class="row bg-secondary p-2 mb-2" style="--bs-bg-opacity: .2;">
+      <div class="col">
+        <label class="col-form-label" for="searchAppType">App Type</label>
+        <select class="form-select d-inline" th:field="*{searchAppType}" style="width: 110px;"
+                id="searchAppType">
+          <option value="" selected>전체</option>
+          <option th:each="appType : ${T(app.recycle.global.enums.AppType).values()}"
+                  th:value="${appType.name}">
+            [[${appType.name}]]
+          </option>
+        </select>
+      </div>
+
+      <div class="col">
+        <label class="col-form-label" for="searchOperationType">Operation Type</label>
+        <select class="form-select d-inline" th:field="*{searchOperationType}" style="width: 110px;"
+                id="searchOperationType">
+          <option value="" selected>전체</option>
+          <option
+              th:each="operationType : ${T(app.recycle.global.enums.OperationLogType).values()}"
+              th:value="${operationType.name}">[[${operationType.name}]] ([[${operationType.desc}]])
+          </option>
+        </select>
+      </div>
+
+      <div class="col-auto">
+        <label class="col-form-label" for="searchField">검색필드</label>
+        <select class="form-select d-inline w-auto" th:field="*{searchField}"
+                id="searchField">
+          <option value="" selected>선택</option>
+          <option value="id">로그 ID</option>
+          <option value="operatorId">수행자</option>
+          <option value="targetId">피수행자</option>
+        </select>
+        <label>
+          <input type="text" class="form-control d-inline"
+                 th:field="*{searchValue}" placeholder="검색어를 입력하세요."
+                 style="">
+        </label>
+      </div>
+      <div class="col text-end">
+        <button type="button" class="btn btn-secondary"
+                onclick="formControl.search();">검색
+        </button>
+        <button type="button" class="btn btn-light" onclick="formControl.reset();">초기화
+        </button>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col text-start">
+        <div class="fw-bolder text-muted">
+          Total: <span th:text="${listOutput.totalElements}"></span>
+        </div>
+      </div>
+      <div class="col text-end">
+        <i class="bi bi-list-ol"></i> <label> <select
+          class="form-select form-select-sm" name="pageSize" id="pageSize"
+          onchange="formControl.search()">
+        <option
+            th:each="item : ${pageRows}"
+            th:value="${item.codeValue}" th:text="${item.codeText}"></option>
+      </select>
+      </label>
+      </div>
+    </div>
+
+    <table class="table">
+      <thead>
+      <tr>
+        <th scope="col">#</th>
+        <th scope="col"><a href="#" class="order-able"
+                           data-sort-field="id">로그 ID</a></th>
+        <th scope="col"><a href="#" class="order-able"
+                           data-sort-field="appType">App Type</a></th>
+        <th scope="col"><a href="#" class="order-able"
+                           data-sort-field="operationLogType">Operation Type</a></th>
+        <th scope="col"><a href="#" class="order-able"
+                           data-sort-field="ip">IP</a></th>
+        <th scope="col"><a href="#" class="order-able"
+                           data-sort-field="createdAt">수행일</a></th>
+        <th scope="col"><a href="#" class="order-able"
+                           data-sort-field="createdBy">수행자</a></th>
+        <th scope="col"><a href="#" class="order-able"
+                           data-sort-field="targetId">피수행자</a></th>
+      </tr>
+      </thead>
+      <tbody class="sortable">
+
+      <div th:remove="tag" th:each="item, status : ${listOutput.content}">
+        <tr>
+          <td class="row">[[${status.count + (listOutput.pageable.pageNumber *
+            listOutput.pageable.pageSize)}]]
+          </td>
+          <th class="bg-info">[[${item.id}]]</th>
+          <td>[[${item.appType}]]</td>
+          <td>[[${item.operationLogType}]]</td>
+          <td>
+            <span th:remove="tag" th:if="${not #strings.isEmpty(item.ip)}">[[${item.ip}]]</span>
+            <span th:remove="tag" th:if="${#strings.isEmpty(item.ip)}"><i
+                class="bi bi-slash-circle"></i></span>
+          </td>
+          <td>[[${#temporals.format(item.createdAt, 'yyyy-MM-dd HH:mm')}]]</td>
+          <td>[[${item.createdBy}]]</td>
+          <td>
+            <span th:remove="tag" th:if="${not #strings.isEmpty(item.targetId)}">[[${item.targetId}]]</span>
+            <span th:remove="tag" th:if="${#strings.isEmpty(item.targetId)}"><i
+                class="bi bi-slash-circle"></i></span>
+          </td>
+        </tr>
+        <tr>
+          <td></td>
+          <td colspan="8"><i class="bi bi-arrow-right"></i> [[${item.taskDesc}]]</td>
+        </tr>
+      </div>
+
+      </tbody>
+    </table>
+
+  </form>
+
+  <div th:replace="common/list-components :: pagination(${listOutput})"></div>
+
+  <div class="row">
+    <div class="col text-start">
+      <button type="button" class="btn btn-success" onclick="formControl.downloadExcel();">엑셀 다운로드</button>
+    </div>
+    <div class="col text-end">
+    </div>
+  </div>
+
+</section>
+
+<section layout:fragment="script">
+  <script th:inline="javascript">
+    // 환경 변수
+    const ENV = {
+        baseUrl: /*[[@{/analysis/operationlog}]]*/ '/analysis/operationlog',
+        pageSize: /*[[${listOutput.pageable.pageSize}]]*/ 10,
+        currentSort: (function() {
+            const sortStr = /*[[${listOutput.pageable.sort.toString()}]]*/ 'createdAt: DESC';
+            // UNSORTED인 경우 기본값 사용
+            return (sortStr === 'UNSORTED' || !sortStr) ? 'createdAt: DESC' : sortStr;
+        })()
+    };
+
+    // 폼 컨트롤
+    const formControl = {
+        init: function() {
+            this.bindEvents();
+            // .order-able 요소에 정렬 기능 적용
+            this.initSortLinks();
+        },
+
+        // 정렬 링크 초기화
+        initSortLinks: function() {
+            const sortValue = uiUtil.convertToPageableSortValue(ENV.currentSort);
+            if (!sortValue) return;
+
+            const sortParts = sortValue.split(',');
+            const sortField = sortParts[0];
+            const sortDir = sortParts[1] || 'DESC';
+            const self = this;
+
+            $('.order-able').each(function() {
+                const $el = $(this);
+                const field = $el.data('sort-field');
+
+                // 기존 아이콘 제거
+                $el.parent().find('.sort-icon').remove();
+
+                // 현재 정렬 필드인 경우 아이콘 표시
+                if (field === sortField) {
+                    const icon = sortDir === 'DESC' ? 'bi-arrow-down-circle-fill' : 'bi-arrow-up-circle-fill';
+                    $el.parent().append('<i class="bi ' + icon + ' ms-1 sort-icon"></i>');
+                    $el.css('color', 'black');
+                }
+
+                // 클릭 이벤트 바인딩
+                $el.off('click').on('click', function() {
+                    let newSort;
+                    if (field === sortField) {
+                        newSort = field + ',' + (sortDir === 'DESC' ? 'ASC' : 'DESC');
+                    } else {
+                        newSort = field + ',DESC';
+                    }
+                    self.handleSort(newSort);
+                    return false;
+                });
+
+                $el.css('cursor', 'pointer');
+            });
+        },
+
+        bindEvents: function() {
+            // 페이지 사이즈 변경
+            $('#pageSize').val(ENV.pageSize).on('change', this.search);
+        },
+
+        // 검색
+        search: function() {
+            const f = document.paramForm;
+            f.action = ENV.baseUrl;
+            f.page.value = 0;
+            f.sort.value = uiUtil.convertToPageableSortValue(f.sort.value);
+            f.method = 'get';
+            f.submit();
+        },
+
+        // 정렬 처리
+        handleSort: function(newSort) {
+            const f = document.paramForm;
+            f.page.value = 0;
+            f.sort.value = newSort;
+            f.action = ENV.baseUrl;
+            f.method = 'get';
+            f.submit();
+        },
+
+        // 초기화
+        reset: function() {
+            const f = document.paramForm;
+            f.searchField.value = '';
+            f.searchValue.value = '';
+            f.searchAppType.value = '';
+            f.searchOperationType.value = '';
+        },
+
+        // 엑셀 다운로드
+        downloadExcel: function() {
+            const f = document.paramForm;
+            f.sort.value = uiUtil.convertToPageableSortValue(f.sort.value);
+            f.action = ENV.baseUrl + '/excel';
+            f.method = 'get';
+            f.submit();
+        }
+    };
+
+  </script>
+</section>
+
+
+</html>

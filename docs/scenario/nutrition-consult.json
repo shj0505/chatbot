@@ -1,0 +1,76 @@
+{
+    "scenario": "NUTRITION_CONSULT",
+    "steps": [
+        {
+            "stepId": 0,
+            "tier": "A",
+            "event": "message",
+            "content": "오늘 섭취 기록을 확인했어요. 영양 분석 결과를 보여드릴게요."
+        },
+        {
+            "stepId": 1,
+            "tier": "C",
+            "event": "card",
+            "actionId": "get_nutrition_summary",
+            "data": {
+                "calories": 1240,
+                "carbs": 58,
+                "protein": 32,
+                "fat": 18,
+                "target": 1800
+            }
+        },
+        {
+            "stepId": 2,
+            "tier": "B",
+            "event": "card",
+            "actionId": "recommend_meal",
+            "data": {
+                "meals": [
+                    {
+                        "name": "닭가슴살 샐러드",
+                        "calories": 320,
+                        "tag": "단백질 보충",
+                        "emoji": "🍗"
+                    },
+                    {
+                        "name": "현미밥 + 된장찌개",
+                        "calories": 480,
+                        "tag": "균형 식단",
+                        "emoji": "🍱"
+                    },
+                    {
+                        "name": "그릭 요거트 + 과일",
+                        "calories": 210,
+                        "tag": "간식 추천",
+                        "emoji": "🫙"
+                    }
+                ]
+            }
+        },
+        {
+            "stepId": 3,
+            "tier": "D",
+            "event": "confirm",
+            "summary": "닭가슴살 샐러드를 오늘 다이어리에 등록합니다",
+            "actionId": "register_meal_diary",
+            "payload": {
+                "mealId": "chicken_salad"
+            }
+        },
+        {
+            "stepId": "4a",
+            "tier": "D",
+            "event": "result",
+            "status": "success",
+            "content": "✅ 식단이 오늘 다이어리에 등록되었습니다."
+        },
+        {
+            "stepId": "4b",
+            "tier": "D",
+            "event": "result",
+            "status": "cancelled",
+            "content": "식단 등록을 취소했습니다."
+        }
+    ]
+}

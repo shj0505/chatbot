@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>통계 대시보드 — 풀무원 AI 관리자</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=JetBrains+Mono:wght@400;600&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="css/admin.css">
+    <style>
+        /* ── stats.html 전용 스타일 (admin.css 기반) ── */
+
+        /* 날짜 범위 바 — filter-bar 기반 확장 */
+        .date-btn {
+            padding: 7px 14px;
+            border-radius: 7px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1.5px solid var(--border);
+            background: #fff;
+            color: var(--text-muted);
+            font-family: 'Noto Sans KR', sans-serif;
+            transition: all .2s;
+        }
+        .date-btn.active,
+        .date-btn:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+            background: var(--primary-light);
+        }
+        .date-sep { color: var(--border); font-size: 18px }
+        .date-input {
+            padding: 7px 12px;
+            border: 1.5px solid var(--border);
+            border-radius: 7px;
+            font-size: 12px;
+            font-family: 'Noto Sans KR', sans-serif;
+            outline: none;
+            background: #f9fafb;
+        }
+
+        /* KPI 카드 */
+        /* ── 섹션 구분 헤더 ── */
+        .stats-section-hd {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 0 12px;
+            margin-bottom: 16px;
+            border-bottom: 2px solid var(--border);
+        }
+        .stats-section-hd-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .stats-section-hd-title {
+            font-size: 14px;
+            font-weight: 800;
+            color: var(--text);
+        }
+        .live-dot {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: #fce4ec;
+            color: #c62828;
+            font-size: 10px;
+            font-weight: 800;
+            padding: 3px 8px;
+            border-radius: 20px;
+            letter-spacing: .04em;
+        }
+        .live-dot::before {
+            content: '';
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #c62828;
+            animation: livePulse 1.2s ease-in-out infinite;
+        }
+        @keyframes livePulse {
+            0%,100% { opacity:1; transform:scale(1) }
+            50%      { opacity:.4; transform:scale(.8) }
+        }
+        .live-timer {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+        .period-filter-inline {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 14px;
+            margin-bottom: 22px;
+        }
+        .kpi-card {
+            background: #fff;
+            border: 1.5px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 18px 20px;
+            transition: all .2s;
+        }
+        .kpi-card:hover { box-shadow: var(--shadow-sm); transform: translateY(-2px) }
+        .kpi-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px }
+        .kpi-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px }
+        .kpi-change { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 6px }
+        .up   { background: #e8f9f1; color: var(--primary-dark) }
+        .down { background: #fce4ec; color: #c62828 }
+        .flat { background: #f5f6f8; color: var(--text-muted) }
+        .kpi-val   { font-size: 26px; font-weight: 700; margin-bottom: 3px }
+        .kpi-label { font-size: 12px; color: var(--text-muted) }
+        .kpi-sub   { font-size: 11px; color: var(--text-muted); margin-top: 6px }
+
+        /* 차트 카드 */
+        .chart-card {
+            background: #fff;
+            border: 1.5px solid var(--border);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            margin-bottom: 16px;
+        }
+        .chart-hd {
+            padding: 16px 20px;
+            border-bottom: 1px solid #f0f2f5;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .chart-hd-title { font-size: 13px; font-weight: 700 }
+        .chart-hd-sub   { font-size: 11px; color: var(--text-muted) }
+        .chart-body { padding: 20px }
+        .chart-link { font-size: 12px; color: var(--primary); font-weight: 600; text-decoration: none }
+        .chart-link:hover { text-decoration: underline }
+
+        /* 그리드 */
+        .two-col   { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; margin-bottom: 16px }
+        .three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 16px }
+
+        /* 바 차트 */
+        .bar-chart { display: flex; align-items: flex-end; gap: 8px; height: 160px; padding: 0 4px }
+        .bar-col   { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px }
+        .bar-wrap  { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center }
+        .bar {
+            width: 100%; border-radius: 6px 6px 0 0;
+            transition: opacity .2s; cursor: pointer; position: relative;
+        }
+        .bar:hover { opacity: .8 }
+        .bar-val   { font-size: 10px; font-weight: 700; color: var(--text-muted); text-align: center }
+        .bar-label { font-size: 10px; color: var(--text-muted); text-align: center }
+        .bar-tooltip {
+            position: absolute; bottom: 100%; left: 50%;
+            transform: translateX(-50%);
+            background: #2d3436; color: #fff;
+            font-size: 10px; padding: 4px 8px; border-radius: 5px;
+            white-space: nowrap; opacity: 0; transition: opacity .2s;
+            pointer-events: none; margin-bottom: 4px;
+        }
+        .bar:hover .bar-tooltip { opacity: 1 }
+
+        /* donut 행 */
+        .donut-grid { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px }
+        .donut-row  { display: flex; align-items: center; gap: 12px }
+        .donut-label { flex: 1; font-size: 13px; font-weight: 500 }
+        .donut-bar-wrap { flex: 2; height: 10px; background: #f0f2f5; border-radius: 5px; overflow: hidden }
+        .donut-bar-fill { height: 100%; border-radius: 5px; transition: width .6s }
+        .donut-val  { font-size: 12px; font-weight: 700; min-width: 50px; text-align: right }
+
+        /* 인텐트 랭킹 테이블 */
+        .rank-table { width: 100%; border-collapse: collapse }
+        .rank-table th {
+            text-align: left; padding: 8px 16px;
+            font-size: 11px; font-weight: 700; color: var(--text-muted);
+            background: #f9fafb; border-bottom: 1px solid var(--border);
+        }
+        .rank-table td { padding: 12px 16px; font-size: 12px; border-bottom: 1px solid #f5f6f8 }
+        .rank-table tr:last-child td { border-bottom: none }
+        .rank-table tr:hover td { background: #fafbfc }
+        .rank-num {
+            width: 28px; height: 28px; border-radius: 50%;
+            background: #f5f6f8; display: flex; align-items: center;
+            justify-content: center; font-size: 12px; font-weight: 700; color: var(--text-muted);
+        }
+        .rank-num.top { background: linear-gradient(135deg, #ffd700, #ffa726); color: #fff }
+        .progress-mini { height: 6px; background: #f0f2f5; border-radius: 3px; overflow: hidden; width: 80px }
+        .progress-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--primary), var(--primary-dark)) }
+
+        /* Agent 성능 테이블 */
+        .perf-table { width: 100%; border-collapse: collapse }
+        .perf-table th {
+            text-align: left; padding: 10px 16px;
+            font-size: 11px; font-weight: 700; color: var(--text-muted);
+            background: #f9fafb; border-bottom: 1px solid var(--border);
+        }
+        .perf-table td { padding: 12px 16px; font-size: 12px; border-bottom: 1px solid #f5f6f8 }
+        .agent-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px }
+        .spark-bar { height: 4px; background: #f0f2f5; border-radius: 2px; overflow: hidden; width: 60px; display: inline-block }
+        .spark-fill { height: 100%; border-radius: 2px }
+
+        /* CSAT 별 */
+        .star-row   { display: flex; gap: 4px; align-items: center }
+        .star-filled { color: #ffa726; font-size: 16px }
+
+        /* 이용고객 KPI */
+        .user-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px; margin-bottom: 16px;
+        }
+        .user-kpi-card {
+            background: #fff; border: 1px solid var(--border);
+            border-radius: var(--radius-md); padding: 18px 20px;
+            position: relative; overflow: hidden;
+        }
+        .user-kpi-card::before {
+            content: ''; position: absolute;
+            top: 0; left: 0; right: 0; height: 3px;
+        }
+        .user-kpi-card.c1::before { background: linear-gradient(90deg, #1DB97A, #34d399) }
+        .user-kpi-card.c2::before { background: linear-gradient(90deg, #1565c0, #42a5f5) }
+        .user-kpi-card.c3::before { background: linear-gradient(90deg, #7c3aed, #a78bfa) }
+        .user-kpi-card.c4::before { background: linear-gradient(90deg, #e65100, #ffa726) }
+        .user-kpi-label { font-size: 10px; font-weight: 700; color: var(--text-muted); letter-spacing: .06em; margin-bottom: 8px }
+        .user-kpi-val   { font-size: 26px; font-weight: 900; line-height: 1; margin-bottom: 4px }
+        .user-kpi-sub   { font-size: 11px; color: var(--text-muted) }
+        .user-kpi-badge {
+            display: inline-flex; align-items: center; gap: 3px;
+            padding: 2px 7px; border-radius: 20px;
+            font-size: 10px; font-weight: 700; margin-top: 6px;
+        }
+        .user-kpi-badge.up   { background: #e8f9f1; color: var(--primary-dark) }
+        .user-kpi-badge.down { background: #fce4ec; color: #c62828 }
+
+        /* 세그먼트 바 */
+        .seg-bar-wrap { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 }
+        .seg-row  { display: flex; align-items: center; gap: 10px }
+        .seg-label { font-size: 11px; width: 100px; flex-shrink: 0; color: var(--text) }
+        .seg-bar  { flex: 1; height: 10px; background: var(--border); border-radius: 5px; overflow: hidden }
+        .seg-fill { height: 100%; border-radius: 5px; transition: width .6s ease }
+        .seg-val  { font-size: 11px; font-weight: 700; width: 40px; text-align: right; color: var(--text) }
+
+        /* 스택 파이 */
+        .pie-stack-wrap  { display: flex; flex-direction: column; gap: 8px }
+        .pie-stack-bar   { display: flex; height: 28px; border-radius: 8px; overflow: hidden }
+        .pie-stack-seg   {
+            transition: flex .6s ease; display: flex;
+            align-items: center; justify-content: center;
+            font-size: 10px; font-weight: 700; color: rgba(255,255,255,.9);
+        }
+        .pie-legend      { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px }
+        .pie-legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px }
+        .pie-legend-dot  { width: 9px; height: 9px; border-radius: 2px }
+
+        /* 리텐션 링 */
+        .retention-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 4px }
+        .retention-ring { display: flex; flex-direction: column; align-items: center; gap: 8px }
+        .ring-wrap { position: relative; width: 90px; height: 90px }
+        .ring-svg  { width: 90px; height: 90px; transform: rotate(-90deg) }
+        .ring-bg   { fill: none; stroke: var(--border); stroke-width: 10 }
+        .ring-fill { fill: none; stroke-width: 10; stroke-linecap: round; transition: stroke-dasharray .8s ease }
+        .ring-center {
+            position: absolute; inset: 0;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+        }
+        .ring-pct   { font-size: 16px; font-weight: 900 }
+        .ring-sub   { font-size: 9px; color: var(--text-muted) }
+        .ring-label { font-size: 11px; font-weight: 600; color: var(--text); text-align: center }
+
+        /* Top 고객 테이블 */
+        .top-user-table { width: 100%; border-collapse: collapse; font-size: 12px }
+        .top-user-table th {
+            font-size: 10px; font-weight: 700; color: var(--text-muted);
+            text-align: left; padding: 6px 12px; border-bottom: 1px solid var(--border);
+        }
+        .top-user-table td { padding: 10px 12px; border-bottom: 1px solid var(--border) }
+        .top-user-table tr:last-child td { border-bottom: none }
+        .user-rank-badge {
+            display: inline-flex; width: 22px; height: 22px;
+            border-radius: 50%; align-items: center; justify-content: center;
+            font-size: 10px; font-weight: 800;
+        }
+        .user-rank-badge.gold   { background: #ffd700; color: #7c5e00 }
+        .user-rank-badge.silver { background: #d0d7de; color: #444 }
+        .user-rank-badge.bronze { background: #e8a97c; color: #5c3010 }
+        .user-rank-badge.normal { background: var(--primary-light); color: var(--primary-dark) }
+
+        .plan-pill { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 10px; font-weight: 700 }
+        .plan-premium  { background: #fce4ec; color: #c62828 }
+        .plan-standard { background: #e8f0fe; color: #1565c0 }
+        .plan-basic    { background: var(--primary-light); color: var(--primary-dark) }
+
+        /* 섹션 구분 타이틀 */
+        .section-divider {
+            display: flex; align-items: baseline; gap: 8px;
+            margin-bottom: 14px; padding-top: 4px;
+        }
+        .section-divider-title { font-size: 14px; font-weight: 800; color: var(--text) }
+        .section-divider-sub   { font-size: 11px; color: var(--text-muted) }
+
+        @media(max-width:1100px) {
+            .kpi-grid { grid-template-columns: repeat(2, 1fr) }
+            .two-col  { grid-template-columns: 1fr }
+            .three-col { grid-template-columns: 1fr }
+            .user-kpi-grid { grid-template-columns: repeat(2, 1fr) }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="layout">
+        <aside class="sidebar">
+            <a href="overview.html" class="sidebar-logo">
+                <div class="sidebar-logo-icon">🌿</div>
+                <div>
+                    <div class="sidebar-logo-text">디자인밀 AI</div>
+                    <div class="sidebar-logo-sub">관리자 콘솔</div>
+                </div>
+            </a>
+            <div id="nav-placeholder"></div>
+            <script src="js/nav-loader.js"></script>
+            <div class="sidebar-footer">풀무원 디자인밀 AI · POC v1.0</div>
+        </aside>
+
+        <div class="main">
+            <div class="topbar">
+                <div class="topbar-title">📈 통계 대시보드</div>
+                <div class="topbar-right">
+                    <button class="btn btn-outline btn-sm" onclick="exportReport()">📥 리포트 내보내기</button>
+                    <button class="btn btn-primary btn-sm" onclick="refreshData()">🔄 새로고침</button>
+                </div>
+            </div>
+
+
+
+            <div class="content">
+
+                <!-- ══════════ 실시간 현황 ══════════ -->
+                <div class="stats-section-hd">
+                    <div class="stats-section-hd-left">
+                        <div class="stats-section-hd-title">실시간 현황</div>
+                        <span class="live-dot">LIVE</span>
+                        <span class="live-timer" id="live-timer">방금 업데이트</span>
+                    </div>
+                    <span style="font-size:11px;color:var(--text-muted)">오늘 기준 · 1분마다 자동 갱신</span>
+                </div>
+
+                <!-- KPI 5종 — 현업·운영자 핵심 지표 -->
+                <div class="kpi-grid">
+                    <!-- 1. 총 대화 세션 — 서비스 사용량 -->
+                    <div class="kpi-card">
+                        <div class="kpi-top">
+                            <div class="kpi-icon" style="background:#e8f9f1">💬</div>
+                            <span class="kpi-change up">▲ 12.3%</span>
+                        </div>
+                        <div class="kpi-val">1,367</div>
+                        <div class="kpi-label">총 대화 세션</div>
+                        <div class="kpi-sub">전일 대비 +150건</div>
+                    </div>
+                    <!-- 2. 평균 CSAT — 사용자 만족도 -->
+                    <div class="kpi-card">
+                        <div class="kpi-top">
+                            <div class="kpi-icon" style="background:#e8f9f1">⭐</div>
+                            <span class="kpi-change up">▲ 0.2</span>
+                        </div>
+                        <div class="kpi-val">4.6</div>
+                        <div class="kpi-label">평균 CSAT</div>
+                        <div class="kpi-sub">5점 만점 · 오늘 217건</div>
+                    </div>
+                    <!-- 3. 상담사 이관율 — AI 실패율 역산 (운영 비용과 직결) -->
+                    <div class="kpi-card">
+                        <div class="kpi-top">
+                            <div class="kpi-icon" style="background:#fce4ec">👥</div>
+                            <span class="kpi-change down">▼ 0.3%</span>
+                        </div>
+                        <div class="kpi-val">2.1%</div>
+                        <div class="kpi-label">상담사 이관율</div>
+                        <div class="kpi-sub">전일: 2.4% · 목표 &lt;3%</div>
+                    </div>
+                    <!-- 4. 인텐트 인식률 — AI 품질 (운영자 모니터링) -->
+                    <div class="kpi-card">
+                        <div class="kpi-top">
+                            <div class="kpi-icon" style="background:#e8f0fe">🎯</div>
+                            <span class="kpi-change up">▲ 2.1%</span>
+                        </div>
+                        <div class="kpi-val" id="kpi-intent-rate">—</div>
+                        <div class="kpi-label">인텐트 인식률</div>
+                        <div class="kpi-sub">목표: 95.0%</div>
+                    </div>
+                    <!-- 5. 평균 응답 시간 — 서비스 체감 품질 -->
+                    <div class="kpi-card">
+                        <div class="kpi-top">
+                            <div class="kpi-icon" style="background:#fff3e0">⚡</div>
+                            <span class="kpi-change up">▲ 0.2s 개선</span>
+                        </div>
+                        <div class="kpi-val">1.08s</div>
+                        <div class="kpi-label">평균 응답 시간</div>
+                        <div class="kpi-sub">전일: 1.28s · 목표 &lt;2s</div>
+                    </div>
+                </div>
+
+
+                <!-- 시간대별 차트 -->
+                <div class="chart-card">
+                    <div class="chart-hd">
+                        <div>
+                            <div class="chart-hd-title">⏰ 시간대별 대화 세션 현황</div>
+                            <div class="chart-hd-sub">오늘 00:00 ~ 현재 (클릭하여 상세 확인)</div>
+                        </div>
+                        <div style="display:flex;gap:12px;font-size:11px;color:var(--text-muted)" id="hourly-legend"></div>
+                    </div>
+                    <div class="chart-body">
+                        <div class="bar-chart" id="hourly-chart"></div>
+                        <div style="display:flex;justify-content:space-between;padding:4px 4px 0;font-size:10px;color:var(--text-muted)" id="hourly-labels"></div>
+                    </div>
+                </div>
+
+                <!-- 이관된 세션 + 시스템 오류 (실시간) -->
+                <div class="two-col" style="margin-bottom:0">
+                    <div class="chart-card" style="margin-bottom:0">
+                        <div class="chart-hd">
+                            <div>
+                                <div class="chart-hd-title">👥 이관된 세션</div>
+                                <div class="chart-hd-sub">AI 처리 범위 초과 — 상담사 이관</div>
+                            </div>
+                            <a href="conversation.html" class="chart-link">전체 보기 →</a>
+                        </div>
+                        <table class="rank-table">
+                            <thead><tr><th>시간</th><th>사용자</th><th>이관 사유</th><th>Agent</th><th>CSAT</th></tr></thead>
+                            <tbody id="escalated-body"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="chart-card" style="margin-bottom:0">
+                        <div class="chart-hd">
+                            <div>
+                                <div class="chart-hd-title">🚨 시스템 오류 (최근 3건)</div>
+                                <div class="chart-hd-sub">API / AI / 라우팅 오류</div>
+                            </div>
+                            <a href="errorlog.html" class="chart-link">전체 보기 →</a>
+                        </div>
+                        <table class="rank-table">
+                            <thead><tr><th>시간</th><th>유형</th><th>내용</th><th>심각도</th></tr></thead>
+                            <tbody id="error-log-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- ══════════ 기간별 통계 ══════════ -->
+                <div class="stats-section-hd" style="margin-top:28px">
+                    <div class="stats-section-hd-left">
+                        <div class="stats-section-hd-title">📊 기간별 통계</div>
+                    </div>
+                    <div class="period-filter-inline">
+                        <span style="font-size:12px;font-weight:700;color:var(--text-muted)">기간:</span>
+                        <button class="date-btn active" onclick="setRange('today',this)">오늘</button>
+                        <button class="date-btn" onclick="setRange('week',this)">이번 주</button>
+                        <button class="date-btn" onclick="setRange('month',this)">이번 달</button>
+                        <button class="date-btn" onclick="setRange('3month',this)">최근 3개월</button>
+                        <span class="date-sep">|</span>
+                        <input type="date" class="date-input" id="date-from" value="2026-03-16">
+                        <span style="font-size:12px;color:var(--text-muted)">~</span>
+                        <input type="date" class="date-input" id="date-to" value="2026-03-16">
+                        <button class="btn btn-outline btn-sm" onclick="applyDateRange()">적용</button>
+                    </div>
+                </div>
+
+                <!-- 인텐트 호출 현황 — full-width (intents.json 동적) -->
+                <div class="chart-card" style="margin-bottom:16px">
+                    <div class="chart-hd">
+                        <div>
+                            <div class="chart-hd-title">🎯 인텐트별 호출 현황</div>
+                            <div class="chart-hd-sub" id="intent-coverage-summary">인텐트 → 담당 Agent 연관 현황</div>
+                        </div>
+                    </div>
+                    <table class="rank-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>인텐트</th>
+                                <th style="cursor:pointer;user-select:none" onclick="sortIntentBy('agent')" title="Agent별 정렬">담당 Agent <span id="sort-ind-agent"></span></th>
+                                <th style="cursor:pointer;user-select:none" onclick="sortIntentBy('calls')" title="호출수 정렬">호출 수 <span id="sort-ind-calls">▼</span></th>
+                                <th style="width:200px">비율</th>
+                                <th>상태</th>
+                            </tr>
+                        </thead>
+                        <tbody id="intent-rank-body"><tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text-muted)">로딩 중…</td></tr></tbody>
+                    </table>
+                    <div id="intent-expand-wrap" style="padding:12px 20px;border-top:1px solid var(--border);text-align:center">
+                        <button id="intent-expand-btn" onclick="toggleIntentExpand()" class="btn btn-sm" style="font-size:12px">전체 인텐트 보기 ▾</button>
+                    </div>
+                </div>
+
+
+                <div class="two-col">
+                    <!-- Agent 성능 (agents.json 동적) -->
+                    <div class="chart-card" style="margin-bottom:0">
+                        <div class="chart-hd">
+                            <div class="chart-hd-title">🤖 Agent 성능 비교</div>
+                        </div>
+                        <div style="padding:4px 0;overflow-x:auto">
+                            <table class="perf-table">
+                                <thead><tr><th>Agent</th><th>도메인</th><th>상태</th><th>신뢰도</th><th>CSAT</th></tr></thead>
+                                <tbody id="agent-perf-body"><tr><td colspan="5" style="text-align:center;padding:20px;color:var(--text-muted)">로딩 중…</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- CSAT 분포 -->
+                    <div class="chart-card" style="margin-bottom:0">
+                        <div class="chart-hd">
+                            <div class="chart-hd-title">⭐ CSAT 분포</div>
+                        </div>
+                        <div class="donut-grid" id="csat-donut"></div>
+                        <div style="padding:0 20px 16px;text-align:center">
+                            <div id="csat-avg-val" style="font-size:28px;font-weight:700;color:var(--primary)">—</div>
+                            <div id="csat-avg-stars" class="star-row" style="justify-content:center;margin:4px 0;font-size:16px;color:#ffa726">★★★★★</div>
+                            <div id="csat-avg-count" style="font-size:12px;color:var(--text-muted);margin-bottom:4px">로딩 중…</div>
+                            <div id="csat-response-rate" style="font-size:11px;color:var(--text-muted)">로딩 중…</div>
+                        </div>
+                    </div>
+                </div>
+                <div style="margin-bottom:16px"></div>
+
+                <!-- 이용고객 통계 -->
+                <div class="section-divider">
+                    <div class="section-divider-title">👤 이용고객 통계</div>
+                    <div class="section-divider-sub">활성 구독 고객 기준 · 오늘</div>
+                </div>
+
+                <div class="user-kpi-grid" id="user-kpi-grid"></div>
+
+                <div class="chart-card" style="margin-bottom:16px">
+                    <div class="chart-hd"><div class="chart-hd-title">📱 기기 · 채널 분포</div></div>
+                    <div style="padding:0 20px 20px"><div class="seg-bar-wrap" id="device-dist"></div></div>
+                </div>
+
+
+
+            </div><!-- /content -->
+        </div><!-- /main -->
+    </div><!-- /layout -->
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        /* ── 정적 Mock 데이터 ── */
+        const HOURLY = [22,15,11,8,10,18,42,68,85,100,92,88,78,82,75,68,55,52,70,80,72,61,48,40];
+
+        // CSAT_DIST → conversations.json 동적 집계로 대체 (renderCsatFromConversations 참조)
+        const USER_STATS = {
+            dau:1367, mau:9840, newUsers:284, returningUsers:1083,
+            avgSessionsPerUser:2.3, avgTurnsPerUser:4.1,
+            dauMauRatio:13.9,
+            dauDelta:'+12.3%', mauDelta:'+8.1%', newDelta:'+4.2%', retDelta:'+1.5%'
+        };
+
+        const DEVICE_DIST = [
+            { label:'📱 모바일 앱',  pct:68.4, color:'#1DB97A' },
+            { label:'💻 웹 브라우저', pct:21.2, color:'#1565c0' },
+            { label:'🖥️ 태블릿',    pct:7.3,  color:'#7c3aed' },
+            { label:'⌚ 기타',       pct:3.1,  color:'#d0d7de' },
+        ];
+
+
+
+        let CODES_DATA = {};
+
+        /* ── 동적 데이터 소스 ── */
+        let AGENTS  = [];
+        let INTENTS = [];
+
+        async function loadData() {
+            try {
+                const [agRes, intRes, convRes, codesRes] = await Promise.all([
+                    fetch('data/agents.json'),
+                    fetch('data/intents.json'),
+                    fetch('data/conversations.json'),
+                    fetch('data/codes.json')
+                ]);
+                AGENTS     = await agRes.json();
+                INTENTS    = await intRes.json();
+                CODES_DATA = await codesRes.json();
+                const conversations = await convRes.json();
+                renderCsatFromConversations(conversations);
+            } catch(e) { console.warn('[stats] 데이터 로드 실패', e) }
+
+            renderIntentRank();
+            renderAgentPerf();
+            renderKpiFromData();
+        }
+
+        /* agents.json / intents.json 기반 KPI 업데이트 */
+        function renderKpiFromData() {
+            const activeIntents = INTENTS.filter(i => i.status === 'active' && i.id !== 'UNKNOWN');
+            const avgConf = activeIntents.length
+                ? (activeIntents.reduce((s,i) => s + i.confidence, 0) / activeIntents.length * 100).toFixed(1)
+                : '—';
+            document.getElementById('kpi-intent-rate').textContent = avgConf + '%';
+        }
+
+
+        let _intentAllRows  = [];
+        let _intentExpanded = false;
+        let _intentSortKey  = 'calls'; // 'calls' | 'agent'
+        let _intentData     = [];
+        let _grandTotal     = 0;
+
+        function toggleIntentExpand() {
+            _intentExpanded = !_intentExpanded;
+            const btn = document.getElementById('intent-expand-btn');
+            renderIntentTable();
+            btn.innerHTML = _intentExpanded ? '접기 ▴' : `전체 인텐트 보기 (전체 ${_intentAllRows.length}개) ▾`;
+        }
+
+        function sortIntentBy(key) {
+            _intentSortKey = key;
+            _intentExpanded = true; // 정렬 시 전체 표시
+            document.getElementById('sort-ind-calls').textContent = key === 'calls' ? '▼' : '';
+            document.getElementById('sort-ind-agent').textContent = key === 'agent' ? '▼' : '';
+            const btn = document.getElementById('intent-expand-btn');
+            btn.innerHTML = '접기 ▴';
+            renderIntentTable();
+        }
+
+        function renderIntentTable() {
+            // 전체 호출수 기준 순위 맵 (정렬 방식 무관하게 항상 동일)
+            const rankMap = new Map(
+                [..._intentData].sort((a,b) => b.calls - a.calls)
+                    .map((item, i) => [item.id, i + 1])
+            );
+
+            // 중앙값 기준 상태 분류 (인텐트 수·규모에 자동 적응)
+            const activeCalls = _intentData.map(i => i.calls).filter(c => c > 0).sort((a,b) => a - b);
+            const mid = Math.floor(activeCalls.length / 2);
+            const median = activeCalls.length
+                ? (activeCalls.length % 2 === 0
+                    ? Math.round((activeCalls[mid-1] + activeCalls[mid]) / 2)
+                    : activeCalls[mid])
+                : 0;
+
+            let sorted;
+            if (_intentSortKey === 'agent') {
+                // Agent명 오름차순 → 같은 Agent 안에서는 호출수 내림차순
+                sorted = [..._intentData].sort((a,b) => {
+                    const na = a.agent?.name || '';
+                    const nb = b.agent?.name || '';
+                    if (na !== nb) return na.localeCompare(nb);
+                    return b.calls - a.calls;
+                });
+                // Agent 경계 표시를 위해 첫 번째 행 여부 플래그
+                let prevAgent = null;
+                sorted.forEach(item => {
+                    const k = item.agent?.name || '기타';
+                    item._isAgentFirst = (k !== prevAgent);
+                    prevAgent = k;
+                });
+            } else {
+                sorted = [..._intentData].sort((a,b) => b.calls - a.calls);
+                sorted.forEach(item => { item._isAgentFirst = false; });
+            }
+
+            const rows = sorted
+                .filter((_,i) => _intentExpanded || i < 10)
+                .map(a => {
+                    const agIcon  = a.agent?.icon  || '❓';
+                    const agName  = a.agent?.name  || a.agent || '—';
+                    const agColor = a.agent?.color || '#f5f6f8';
+                    const pct     = _grandTotal ? Math.round(a.calls / _grandTotal * 100) : 0;
+                    const rankNum = rankMap.get(a.id) ?? '—';   // 항상 전체 호출수 순위
+                    const isTop   = rankNum <= 3;
+
+                    // 중앙값: active 인텐트 호출수 기준 (시간 변화에 자동 적응)
+                    // badge: inactive이면 무조건 비활성 표시
+                    const badge = a.status !== 'active'
+                        ? `<span style="background:#f0f2f5;color:#636e72;padding:2px 7px;border-radius:8px;font-size:10px;font-weight:700">⚫ 비활성</span>`
+                        : a.calls === 0
+                        ? `<span style="background:#fce4ec;color:#c62828;padding:2px 7px;border-radius:8px;font-size:10px;font-weight:700">🔴 미사용</span>`
+                        : a.calls < median
+                        ? `<span style="background:#fff3e0;color:#e65100;padding:2px 7px;border-radius:8px;font-size:10px;font-weight:700">🟡 저조</span>`
+                        : `<span style="background:#e8f9f1;color:#1DB97A;padding:2px 7px;border-radius:8px;font-size:10px;font-weight:700">🟢 정상</span>`;
+
+                    // Agent별 정렬: Agent 경계마다 구분선
+                    const borderStyle = a._isAgentFirst ? 'border-top:2px solid var(--border)' : '';
+
+                    return `<tr style="${a.calls===0?'opacity:0.5':''};${borderStyle}">
+                        <td><div class="rank-num ${isTop ? 'top' : ''}">${rankNum}</div></td>
+                        <td>
+                            <div style="font-weight:600;font-size:12px">${a.name}</div>
+                            <div style="font-size:10px;color:var(--text-muted);font-family:'JetBrains Mono',monospace">${a.id}</div>
+                        </td>
+                        <td>
+                            <span style="background:${agColor};padding:3px 8px;border-radius:8px;font-size:11px;font-weight:500;white-space:nowrap">
+                                ${agIcon} ${agName}
+                            </span>
+                        </td>
+                        <td><strong>${a.calls.toLocaleString()}</strong></td>
+                        <td>
+                            <div style="display:flex;align-items:center;gap:8px">
+                                <div style="flex:1;height:8px;background:#f0f2f5;border-radius:4px;overflow:hidden">
+                                    <div style="height:100%;width:${pct}%;background:${a.color};border-radius:4px;transition:width .6s"></div>
+                                </div>
+                                <span style="font-size:11px;font-weight:700;color:var(--text-muted);min-width:28px;text-align:right">${pct}%</span>
+                            </div>
+                        </td>
+                        <td>${badge}</td>
+                    </tr>`;
+                });
+
+            document.getElementById('intent-rank-body').innerHTML = rows.join('');
+        }
+
+        function renderIntentRank() {
+            const COLORS = ['#1DB97A','#1565c0','#e65100','#7c3aed','#c62828','#ffa726','#34d399','#6d28d9'];
+            const agentMap = Object.fromEntries(AGENTS.map(a => [a.id, a]));
+
+            // 전체 인텐트 (inactive 포함, UNKNOWN 포함)
+            const all = INTENTS
+                .map((i, idx) => ({
+                    ...i,
+                    calls: (i.status !== 'active' || i.id === 'UNKNOWN') ? 0
+                        : Math.round(i.confidence * 700 + (idx * 37)),
+                    color: COLORS[idx % COLORS.length],
+                    agent: agentMap[i.agent] || null
+                }))
+                .sort((a,b) => {
+                    // active 우선, 같은 활성 내에서는 호출수 내림차순
+                    if (a.status !== b.status) return a.status === 'active' ? -1 : 1;
+                    return b.calls - a.calls;
+                });
+
+            const grandTotal = all.reduce((s,a) => s + a.calls, 0);
+
+            // Agent별 뷰 공유를 위해 전역 캐싱
+            _intentData  = all;
+            _grandTotal  = grandTotal;
+            const top10Total = all.slice(0,10).reduce((s,a) => s + a.calls, 0);
+            const top10Pct   = grandTotal ? Math.round(top10Total / grandTotal * 100) : 0;
+
+            // 커버리지 요약 업데이트
+            document.getElementById('intent-coverage-summary').innerHTML =
+                `인텐트 ${all.length}개 · 상위 10개가 전체 호출의 ` +
+                `<strong style="color:var(--primary-dark)">${top10Pct}%</strong> 커버`;
+
+            // 각 행 HTML 생성 + 상태 브래지
+            _intentAllRows = all.map((a,i) => {
+                const agIcon  = a.agent?.icon  || '❓';
+                const agName  = a.agent?.name  || a.agent || '—';
+                const agColor = a.agent?.color || '#f5f6f8';
+                const pct     = grandTotal ? Math.round(a.calls / grandTotal * 100) : 0;
+
+                // 상태 배지: 0건=미사용, 5%이하=저조체크, 이상=정상
+                const badge = a.calls === 0
+                    ? `<span style="background:#fce4ec;color:#c62828;padding:2px 7px;border-radius:8px;font-size:10px;font-weight:700">🔴 미사용</span>`
+                    : pct < 5
+                    ? `<span style="background:#fff3e0;color:#e65100;padding:2px 7px;border-radius:8px;font-size:10px;font-weight:700">🟡 저조</span>`
+                    : `<span style="background:#e8f9f1;color:#1DB97A;padding:2px 7px;border-radius:8px;font-size:10px;font-weight:700">🟢 정상</span>`;
+
+                const rowStyle = a.calls === 0 ? 'opacity:0.5' : '';
+                return {
+                    html: `<tr style="${rowStyle}">
+                        <td><div class="rank-num ${i < 3 ? 'top' : ''}">${i+1}</div></td>
+                        <td>
+                            <div style="font-weight:600;font-size:12px">${a.name}</div>
+                            <div style="font-size:10px;color:var(--text-muted);font-family:'JetBrains Mono',monospace">${a.id}</div>
+                        </td>
+                        <td>
+                            <span style="background:${agColor};padding:3px 8px;border-radius:8px;font-size:11px;font-weight:500;white-space:nowrap">
+                                ${agIcon} ${agName}
+                            </span>
+                        </td>
+                        <td><strong>${a.calls.toLocaleString()}</strong></td>
+                        <td>
+                            <div style="display:flex;align-items:center;gap:8px">
+                                <div style="flex:1;height:8px;background:#f0f2f5;border-radius:4px;overflow:hidden">
+                                    <div style="height:100%;width:${pct}%;background:${a.color};border-radius:4px;transition:width .6s"></div>
+                                </div>
+                                <span style="font-size:11px;font-weight:700;color:var(--text-muted);min-width:28px;text-align:right">${pct}%</span>
+                            </div>
+                        </td>
+                        <td>${badge}</td>
+                    </tr>`
+                };
+            });
+
+            // 초기 렌더 (호출수 내림차순)
+            renderIntentTable();
+
+            // 확장 버튼 텍스트 초기화
+            const btn = document.getElementById('intent-expand-btn');
+            if (btn) btn.innerHTML = `전체 인텐트 보기 (전체 ${all.length}개) ▾`;
+        }
+
+        /* agents.json 기반 Agent 성능 */
+        function renderAgentPerf() {
+            // codes.json 파생 — 런타임에 넘어온 값 사용, fallback은 조용 캠하코딩 유지
+            const statusLabel = Object.fromEntries(
+                (CODES_DATA.agentStatuses || [{id:'active',badgeLabel:'🟢 운영중'},{id:'standby',badgeLabel:'🟡 대기'},{id:'inactive',badgeLabel:'⚫ 비활성'}])
+                    .map(s => [s.id, s.badgeLabel])
+            );
+            const domainColor = Object.fromEntries(
+                (CODES_DATA.domains || [{id:'Mall',color:'#1565c0'},{id:'Care',color:'#1DB97A'},{id:'Cross',color:'#7c3aed'}])
+                    .map(d => [d.id, d.color])
+            );
+            const csatMock = { DELIVERY_AGENT:4.8, ORDER_AGENT:4.5, NUTRITION_AGENT:4.6,
+                DIET_AGENT:4.4, RECOMMEND_AGENT:4.7, CHALLENGE_AGENT:4.2,
+                CS_AGENT:4.3, FALLBACK_AGENT:3.8 };
+
+            document.getElementById('agent-perf-body').innerHTML = AGENTS.map(a => {
+                const csat = csatMock[a.id] || 4.0;
+                const dColor = domainColor[a.domain] || '#636e72';
+                return `<tr>
+                    <td>
+                        <span style="font-size:16px;margin-right:6px">${a.icon}</span>
+                        <strong style="font-size:12px">${a.name}</strong>
+                        <div style="font-size:10px;color:var(--text-muted);font-family:'JetBrains Mono',monospace;margin-top:2px">${a.id}</div>
+                    </td>
+                    <td><span style="background:${dColor}22;color:${dColor};padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700">${a.domain}</span></td>
+                    <td style="font-size:11px">${statusLabel[a.status] || a.status}</td>
+                    <td>
+                        <span style="font-size:12px;font-weight:700;color:var(--primary-dark)">${(a.temperature * 100).toFixed(0)}%</span>
+                        <span class="spark-bar" style="vertical-align:middle;margin-left:5px">
+                            <span class="spark-fill" style="width:${a.temperature*100}%;background:${a.color || 'var(--primary)'}"></span>
+                        </span>
+                    </td>
+                    <td style="color:#ffa726;font-weight:700">${'★'.repeat(Math.round(csat))} <span style="font-size:11px;color:var(--text-muted)">${csat}</span></td>
+                </tr>`;
+            }).join('');
+
+            // 시간대별 범례 — agents.json에서 active 3개
+            const top3 = AGENTS.filter(a => a.status === 'active').slice(0,3);
+            document.getElementById('hourly-legend').innerHTML = top3.map(a =>
+                `<span>${a.icon} ${a.name.replace(' Agent','')}</span>`).join('');
+        }
+
+        /* ── 정적 차트 렌더 ── */
+        function renderHourlyChart() {
+            const max = Math.max(...HOURLY);
+            const chart = document.getElementById('hourly-chart');
+            const labels = document.getElementById('hourly-labels');
+            const now = new Date().getHours();
+            chart.innerHTML = HOURLY.map((v,i) => {
+                const pct = Math.round(v/max*100);
+                const isCur = i === now;
+                return `<div class="bar-col">
+                    <div class="bar-wrap">
+                        <div class="bar" style="height:${pct}%;background:${isCur?'var(--primary)':'linear-gradient(to top,#a7f3d0,#34d399)'};border:${isCur?'2px solid var(--primary-dark)':'none'}">
+                            <span class="bar-tooltip">${i}시: ${v}건</span>
+                        </div>
+                    </div>
+                    <div class="bar-val">${v>=50?v:''}</div>
+                </div>`;
+            }).join('');
+            labels.innerHTML = HOURLY.map((_,i) =>
+                `<span>${i%3===0?i+'시':''}</span>`).join('');
+        }
+
+        /* conversations.json csat 필드 집계 → CSAT 분포 렌더 */
+        function renderCsatFromConversations(conversations) {
+            const COLORS = { 5:'#1DB97A', 4:'#34d399', 3:'#fbbf24', 2:'#fb923c', 1:'#f87171' };
+            const STARS  = { 5:'★★★★★', 4:'★★★★', 3:'★★★', 2:'★★', 1:'★' };
+
+            // csat 값이 있는 대화만 필터
+            const total = conversations.length;               // 전체 대화 수
+            const rated = conversations.filter(c => c.csat && c.csat >= 1 && c.csat <= 5);
+            const ratedCount   = rated.length;
+            const unratedCount = total - ratedCount;          // 미선택 건수
+            const responseRate = total ? Math.round(ratedCount / total * 100) : 0;
+
+            // 5→1 순으로 집계
+            const dist = [5,4,3,2,1].map(score => ({
+                score,
+                label: STARS[score],
+                count: rated.filter(c => c.csat === score).length,
+                color: COLORS[score]
+            }));
+
+            // 도넛 차트 (평점 항목 5개)
+            document.getElementById('csat-donut').innerHTML = [
+                ...dist.map(c => `
+                <div class="donut-row">
+                    <div class="donut-label" style="display:flex;align-items:center;gap:7px;color:${c.color}">
+                        <div style="width:10px;height:10px;border-radius:2px;background:${c.color};flex-shrink:0"></div>
+                        ${c.label}
+                    </div>
+                    <div class="donut-bar-wrap">
+                        <div class="donut-bar-fill" style="width:${ratedCount ? Math.round(c.count/ratedCount*100) : 0}%;background:${c.color}"></div>
+                    </div>
+                    <div class="donut-val">${c.count}건</div>
+                </div>`),
+                // 미선택 항목 ({별}도 표시)
+                `<div class="donut-row" style="margin-top:6px;padding-top:8px;border-top:1px dashed var(--border)">
+                    <div class="donut-label" style="display:flex;align-items:center;gap:7px;color:var(--text-muted)">
+                        <div style="width:10px;height:10px;border-radius:2px;background:#d0d7de;flex-shrink:0"></div>
+                        <span style="font-size:11px">평점 미선택</span>
+                    </div>
+                    <div class="donut-bar-wrap">
+                        <div class="donut-bar-fill" style="width:${total ? Math.round(unratedCount/total*100) : 0}%;background:#d0d7de"></div>
+                    </div>
+                    <div class="donut-val" style="color:var(--text-muted)">${unratedCount}건</div>
+                </div>`
+            ].join('');
+
+            // 평균 및 요약 업데이트
+            const avg = ratedCount
+                ? (rated.reduce((s,c) => s + c.csat, 0) / ratedCount).toFixed(1)
+                : '—';
+            const filledStars = Math.round(parseFloat(avg) || 0);
+            document.getElementById('csat-avg-val').textContent   = avg;
+            document.getElementById('csat-avg-stars').innerHTML   =
+                '★'.repeat(filledStars) + '<span style="color:#d0d7de">' + '★'.repeat(5 - filledStars) + '</span>';
+            document.getElementById('csat-avg-count').textContent = `평점 제출 ${ratedCount}건 / 전체 ${total}건`;
+            document.getElementById('csat-response-rate').innerHTML =
+                `<span style="font-weight:700;color:${responseRate >= 50 ? 'var(--primary-dark)' : responseRate >= 30 ? '#e65100' : '#c62828'}">${responseRate}%</span>` +
+                ` 응답률 &nbsp;·&nbsp; 미응답 <span style="color:#c62828;font-weight:600">${unratedCount}건</span>`;
+        }
+
+        function renderUserKpi() {
+            const u = USER_STATS;
+            const cards = [
+                { cls:'c1', label:'DAU (일간 활성)', val:u.dau.toLocaleString(),  sub:`재방문 ${u.returningUsers.toLocaleString()} · 신규 ${u.newUsers}`, badge:u.dauDelta, dir:'up' },
+                { cls:'c2', label:'MAU (월간 활성)', val:u.mau.toLocaleString(),  sub:`DAU/MAU ${u.dauMauRatio}%`, badge:u.mauDelta, dir:'up' },
+                { cls:'c3', label:'신규 고객 (오늘)', val:u.newUsers.toLocaleString(), sub:'첫 대화 진입', badge:u.newDelta, dir:'up' },
+                { cls:'c4', label:'1인 평균 세션',   val:u.avgSessionsPerUser, sub:`평균 턴 ${u.avgTurnsPerUser}회`, badge:u.retDelta, dir:'up' },
+            ];
+            document.getElementById('user-kpi-grid').innerHTML = cards.map(c => `
+                <div class="user-kpi-card ${c.cls}">
+                    <div class="user-kpi-label">${c.label}</div>
+                    <div class="user-kpi-val">${c.val}</div>
+                    <div class="user-kpi-sub">${c.sub}</div>
+                    <div class="user-kpi-badge ${c.dir}">▲ ${c.badge}</div>
+                </div>`).join('');
+        }
+
+
+
+        function renderDeviceDist() {
+            document.getElementById('device-dist').innerHTML = DEVICE_DIST.map(d => `
+                <div class="seg-row">
+                    <div class="seg-label" style="width:110px">${d.label}</div>
+                    <div class="seg-bar"><div class="seg-fill" style="width:${d.pct}%;background:${d.color}"></div></div>
+                    <div class="seg-val" style="color:${d.color}">${d.pct}%</div>
+                </div>`).join('');
+        }
+
+
+
+        async function renderEscalatedSessions() {
+            try {
+                const res = await fetch('data/conversations.json');
+                const sessions = await res.json();
+                const escalated = sessions.filter(s => s.status === 'escalated').slice(0,5);
+                document.getElementById('escalated-body').innerHTML = escalated.length
+                    ? escalated.map(s => `<tr>
+                        <td style="font-family:'JetBrains Mono',monospace;color:var(--text-muted);font-size:11px">${s.escalatedAt||s.startTime}</td>
+                        <td style="font-size:12px;font-weight:600">${s.userName}<br><span style="font-size:10px;color:var(--text-muted)">${s.userId}</span></td>
+                        <td style="font-size:11px;color:#c62828">${s.escalatedReason||'-'}</td>
+                        <td style="font-size:11px">${s.agent}</td>
+                        <td style="color:#ffa726;font-weight:700">${s.csat?'★'.repeat(s.csat):'-'}</td>
+                    </tr>`).join('')
+                    : '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:20px">이관된 세션이 없습니다</td></tr>';
+            } catch(e) { console.warn('conversations.json 로드 실패', e) }
+        }
+
+        async function renderErrorLog() {
+            try {
+                const res = await fetch('data/errorlogs.json');
+                const logs = await res.json();
+                const sevStyle = {
+                    CRITICAL:'background:#fce4ec;color:#c62828',
+                    WARNING:'background:#fff3e0;color:#e65100',
+                    INFO:'background:#e8f0fe;color:#1565c0'
+                };
+                document.getElementById('error-log-body').innerHTML = logs.slice(0,3).map(e => `
+                    <tr>
+                        <td style="font-family:'JetBrains Mono',monospace;color:var(--text-muted);font-size:11px">${e.time}</td>
+                        <td><span style="padding:2px 8px;border-radius:5px;font-size:10px;font-weight:700;${sevStyle[e.type]||''}">${e.type}</span></td>
+                        <td style="font-size:11px">${e.msg}</td>
+                        <td><span style="padding:2px 6px;border-radius:4px;font-size:10px;font-weight:700;${sevStyle[e.severity]||'background:#fce4ec;color:#c62828'}">${e.severity}</span></td>
+                    </tr>`).join('');
+            } catch(e) { console.warn('errorlogs.json 로드 실패', e) }
+        }
+
+        /* ── 날짜 컨트롤 ── */
+        function setRange(range, btn) {
+            document.querySelectorAll('.date-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            const today = new Date().toISOString().slice(0,10);
+            const starts = { today:today, week:'2026-03-10', month:'2026-03-01', '3month':'2025-12-16' };
+            document.getElementById('date-from').value = starts[range] || today;
+            document.getElementById('date-to').value = today;
+            showToast(`${btn.textContent} 기간이 적용되었습니다.`);
+        }
+        function applyDateRange() { showToast('날짜 범위가 적용되었습니다.') }
+        function exportReport() { showToast('📥 통계 리포트가 내보내기되었습니다.') }
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg; t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 3000);
+        }
+
+        /* ── LIVE 타이머 ── */
+        function updateLiveTimer() {
+            const el = document.getElementById('live-timer');
+            if (!el) return;
+            const now = new Date();
+            el.textContent = `${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}:${now.getSeconds().toString().padStart(2,'0')} 기준`;
+        }
+
+        function refreshLive() {
+            renderHourlyChart();
+            renderEscalatedSessions();
+            renderErrorLog();
+            updateLiveTimer();
+        }
+
+        function refreshData() {
+            refreshLive();
+            showToast('🔄 실시간 데이터를 새로고침했습니다.');
+        }
+
+        /* ── 초기 렌더 ── */
+        renderHourlyChart();
+        renderUserKpi();
+        renderDeviceDist();
+        renderEscalatedSessions();
+        renderErrorLog();
+        updateLiveTimer();
+        loadData(); // agents.json + intents.json + conversations.json 동적 로드
+
+        // 1분마다 실시간 섹션 자동 갱신 (시스템 오류 · 이관 세션 탐지)
+        setInterval(refreshLive, 60000);
+    </script>
+</body>
+</html>

@@ -1,0 +1,145 @@
+<!--
+  챗봇 카드 컴포넌트 템플릿 — B(DATA_TRANSFORM) / C(AUTO_EXECUTE) 유형
+  사용: <div th:replace="~{chatbot/components/card-{name} :: chatCard(${data})}"></div>
+-->
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+
+<!--
+  ■ 기본 데이터 카드
+  파라미터: data (서버에서 가공된 카드 데이터 객체)
+-->
+<th:block th:fragment="chatCard(data)">
+  <div class="chat-card chat-card--{{name}}">
+
+    <!-- 카드 헤더 -->
+    <div class="chat-card__header">
+      <span class="chat-card__icon">📦</span>
+      <span class="chat-card__title" th:text="${data.title}">카드 제목</span>
+    </div>
+
+    <!-- 카드 바디 — 도메인에 따라 교체 -->
+    <div class="chat-card__body">
+
+      <!-- 항목 목록 예시 (주문 목록, 식단 목록 등) -->
+      <ul class="chat-card__list">
+        <li th:each="item : ${data.items}" class="chat-card__list-item">
+          <span class="chat-card__item-name" th:text="${item.name}">항목명</span>
+          <span class="chat-card__item-value" th:text="${item.value}">값</span>
+        </li>
+      </ul>
+
+      <!-- 단순 값 표시 예시 -->
+      <!--
+      <dl class="chat-card__info">
+        <dt>항목명</dt>
+        <dd th:text="${data.field}">값</dd>
+      </dl>
+      -->
+
+    </div>
+
+    <!-- 카드 푸터 — 액션 버튼 -->
+    <div class="chat-card__footer">
+      <button type="button" class="chat-card__btn chat-card__btn--primary"
+              th:attr="data-action=${data.actionUrl}">
+        상세보기
+      </button>
+      <!--
+        D 유형 트리거 버튼 예시 (배송일 변경 등):
+        <button type="button" class="chat-card__btn"
+                onclick="triggerConfirm('DELIVERY_RESCHEDULE')">
+          배송일 변경하기
+        </button>
+      -->
+    </div>
+
+  </div>
+</th:block>
+
+
+<!--
+  ■ Chart.js 영양 카드 (diet 카드 전용)
+  CDN 로드 후 도넛 차트 + 수평 바 차트 렌더링
+-->
+<th:block th:fragment="dietCard(data)">
+  <div class="chat-card chat-card--diet">
+
+    <div class="chat-card__header">
+      <span class="chat-card__icon">🥗</span>
+      <span class="chat-card__title">오늘의 영양 섭취 현황</span>
+    </div>
+
+    <div class="chat-card__body">
+
+      <!-- 도넛 차트 -->
+      <div class="chat-card__chart-wrap">
+        <canvas id="nutritionDonut" width="160" height="160"></canvas>
+      </div>
+
+      <!-- 수평 바 차트 -->
+      <div class="chat-card__bar-wrap">
+        <canvas id="nutritionBar" width="260" height="100"></canvas>
+      </div>
+
+      <!-- 칼로리 합계 -->
+      <div class="chat-card__summary">
+        칼로리 합계: <strong th:text="${data.totalCalories} + ' kcal'">0 kcal</strong>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Chart.js CDN — 컴포넌트 내 1회 로드 -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+  <script th:inline="javascript">
+    (function () {
+      const nutritionData = /*[[${data}]]*/ {};
+
+      // 도넛 차트 (탄수화물 / 단백질 / 지방 비율)
+      new Chart(document.getElementById('nutritionDonut'), {
+        type: 'doughnut',
+        data: {
+          labels: ['탄수화물', '단백질', '지방'],
+          datasets: [{
+            data: [
+              nutritionData.carbs || 0,
+              nutritionData.protein || 0,
+              nutritionData.fat || 0
+            ],
+            backgroundColor: ['#4CAF50', '#2196F3', '#FF9800'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          cutout: '65%',
+          plugins: { legend: { position: 'bottom' } }
+        }
+      });
+
+      // 수평 바 차트 (목표 달성률)
+      new Chart(document.getElementById('nutritionBar'), {
+        type: 'bar',
+        data: {
+          labels: ['탄수화물', '단백질', '지방'],
+          datasets: [{
+            label: '섭취량',
+            data: [
+              nutritionData.carbs || 0,
+              nutritionData.protein || 0,
+              nutritionData.fat || 0
+            ],
+            backgroundColor: ['#4CAF50', '#2196F3', '#FF9800']
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          plugins: { legend: { display: false } },
+          scales: { x: { beginAtZero: true } }
+        }
+      });
+    })();
+  </script>
+</th:block>
+
+</html>

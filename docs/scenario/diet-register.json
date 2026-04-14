@@ -1,0 +1,64 @@
+{
+    "scenario": "DIET_REGISTER",
+    "loadingText": "식단 등록 중...",
+    "steps": [
+        {
+            "stepId": 0,
+            "tier": "A",
+            "event": "message",
+            "content": "오늘 식사 기록을 도와드릴게요. 현재까지 등록된 식단을 확인해 드릴게요."
+        },
+        {
+            "stepId": 1,
+            "tier": "C",
+            "event": "card",
+            "actionId": "get_diet_diary",
+            "data": {
+                "date": "2026년 3월 10일",
+                "meals": [
+                    {
+                        "time": "아침 07:30",
+                        "name": "현미밥 + 계란후라이",
+                        "calories": 420,
+                        "registered": true
+                    },
+                    {
+                        "time": "점심 12:15",
+                        "name": "닭가슴살 샐러드",
+                        "calories": 320,
+                        "registered": true
+                    },
+                    {
+                        "time": "저녁 18:30",
+                        "name": "미등록",
+                        "calories": 0,
+                        "registered": false
+                    }
+                ],
+                "totalCalories": 740,
+                "targetCalories": 1800
+            }
+        },
+        {
+            "stepId": 2,
+            "tier": "D",
+            "event": "confirm",
+            "summary": "저녁 식사로 '그릭 요거트 + 과일 (210kcal)'을 오늘 다이어리에 등록합니다.",
+            "actionId": "register_diet"
+        },
+        {
+            "stepId": "3a",
+            "tier": "D",
+            "event": "result",
+            "status": "success",
+            "content": "✅ 저녁 식단이 등록되었습니다. 오늘 총 950kcal 섭취로 기록됩니다."
+        },
+        {
+            "stepId": "3b",
+            "tier": "D",
+            "event": "result",
+            "status": "cancelled",
+            "content": "식단 등록을 취소했습니다."
+        }
+    ]
+}

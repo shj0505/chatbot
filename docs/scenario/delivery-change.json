@@ -1,0 +1,37 @@
+{
+    "scenario": "SCHEDULE_CHANGE",
+    "steps": [
+        {
+            "stepId": 0,
+            "tier": "A",
+            "event": "message",
+            "content": "배송일을 변경해 드릴게요. 변경하실 날짜를 선택해 주세요."
+        },
+        {
+            "stepId": 1,
+            "tier": "B",
+            "event": "card",
+            "actionId": "get_delivery_schedule"
+        },
+        {
+            "stepId": 2,
+            "tier": "D",
+            "event": "schedule_picker",
+            "actionId": "change_delivery_date"
+        },
+        {
+            "stepId": "3a",
+            "tier": "D",
+            "event": "result",
+            "status": "success",
+            "content": "✅ 배송일이 변경되었습니다."
+        },
+        {
+            "stepId": "3b",
+            "tier": "D",
+            "event": "result",
+            "status": "cancelled",
+            "content": "배송일 변경을 취소했습니다."
+        }
+    ]
+}

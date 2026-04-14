@@ -1,0 +1,214 @@
+<!--
+  챗봇 메시지 버블 공통 컴포넌트 — 최초 1회 생성 후 재사용
+  사용: <div th:replace="~{chatbot/fragments/bubble :: chatArea}"></div>
+
+  버블 유형:
+    user   — 사용자 메시지 (우측 정렬, 배경 채운 버블)
+    ai     — AI 텍스트 답변 (좌측 정렬, 흰 버블, 타이핑 커서)
+    card   — AI 카드 답변 (좌측 정렬, 카드 컴포넌트 삽입)
+    system — 시스템 메시지 (중앙, 회색 텍스트)
+-->
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+
+<!-- ■ 챗봇 전체 영역 (위젯 + 대화 영역) -->
+<th:block th:fragment="chatArea">
+
+  <!-- 플로팅 버튼 -->
+  <button id="chatToggleBtn" class="chat-float-btn" onclick="toggleChat()">💬</button>
+
+  <!-- 챗봇 위젯 -->
+  <div id="chatWidget" class="chat-widget" style="display:none;">
+
+    <!-- 헤더 -->
+    <div class="chat-widget__header">
+      <span class="chat-widget__title">디자인밀 챗봇</span>
+      <button class="chat-widget__close" onclick="toggleChat()">✕</button>
+    </div>
+
+    <!-- 메시지 영역 -->
+    <div id="chatMessages" class="chat-messages">
+      <!-- 시작 화면 — 첫 진입 시 표시 -->
+      <div id="chatWelcome" class="chat-welcome">
+        <p class="chat-welcome__text">안녕하세요! 디자인밀 챗봇입니다.<br>무엇을 도와드릴까요?</p>
+        <div class="chat-quick-replies">
+          <button class="chat-quick-btn" onclick="sendQuickMessage('최근 주문 보여줘')">주문 조회</button>
+          <button class="chat-quick-btn" onclick="sendQuickMessage('배송일 변경하고 싶어')">배송 변경</button>
+          <button class="chat-quick-btn" onclick="sendQuickMessage('포인트 알려줘')">포인트 확인</button>
+          <button class="chat-quick-btn" onclick="sendQuickMessage('오늘 식단 뭐야')">영양 상담</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 로딩 버블 (● ● ●) -->
+    <div id="chatLoading" class="chat-bubble chat-bubble--ai" style="display:none;">
+      <div class="chat-loading">
+        <span></span><span></span><span></span>
+      </div>
+    </div>
+
+    <!-- 입력 영역 -->
+    <div class="chat-input-area">
+      <input id="chatInput" type="text" class="chat-input"
+             placeholder="메시지를 입력하세요."
+             onkeydown="if(event.key==='Enter') sendMessage()"/>
+      <button class="chat-send-btn" onclick="sendMessage()">전송</button>
+    </div>
+
+  </div>
+
+  <style>
+    /* 타이핑 커서 애니메이션 */
+    .chat-bubble--typing::after {
+      content: '▌';
+      animation: blink 0.7s step-end infinite;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    /* 로딩 bounce 애니메이션 */
+    .chat-loading span {
+      display: inline-block;
+      width: 8px; height: 8px;
+      margin: 0 2px;
+      background: #999;
+      border-radius: 50%;
+      animation: bounce 1.2s infinite ease-in-out;
+    }
+    .chat-loading span:nth-child(2) { animation-delay: 0.2s; }
+    .chat-loading span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes bounce {
+      0%, 80%, 100% { transform: scale(0); }
+      40% { transform: scale(1); }
+    }
+  </style>
+
+  <script th:inline="javascript">
+    let chatOpen = false;
+
+    function toggleChat() {
+      chatOpen = !chatOpen;
+      document.getElementById('chatWidget').style.display = chatOpen ? 'flex' : 'none';
+    }
+
+    function sendQuickMessage(text) {
+      document.getElementById('chatInput').value = text;
+      sendMessage();
+    }
+
+    /**
+     * 메시지 전송 → /api/chat/stream SSE
+     */
+    function sendMessage() {
+      const input = document.getElementById('chatInput');
+      const text = input.value.trim();
+      if (!text) return;
+
+      input.value = '';
+      document.getElementById('chatWelcome').style.display = 'none';
+
+      // 사용자 버블 추가
+      appendBubble('user', text, 'text');
+
+      // 로딩 표시
+      document.getElementById('chatLoading').style.display = 'flex';
+
+      // SSE 연결
+      fetch('/api/chat/stream', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text })
+      }).then(res => {
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let aiBubble = null;
+
+        function read() {
+          reader.read().then(({ done, value }) => {
+            if (done) {
+              document.getElementById('chatLoading').style.display = 'none';
+              if (aiBubble) aiBubble.classList.remove('chat-bubble--typing');
+              return;
+            }
+
+            const chunk = decoder.decode(value, { stream: true });
+            const lines = chunk.split('\n');
+
+            lines.forEach(line => {
+              if (!line.startsWith('data:')) return;
+              const payload = line.replace('data:', '').trim();
+
+              try {
+                const evt = JSON.parse(payload);
+                document.getElementById('chatLoading').style.display = 'none';
+
+                if (evt.type === 'text') {
+                  // A 유형 — 텍스트 스트리밍
+                  if (!aiBubble) aiBubble = appendBubble('ai', '', 'text');
+                  aiBubble.querySelector('.chat-bubble__text').textContent += evt.content;
+
+                } else if (evt.type === 'card') {
+                  // B/C 유형 — 카드 삽입
+                  appendBubble('ai', evt.content, 'card');
+
+                } else if (evt.type === 'confirm') {
+                  // D 유형 — 확인 모달 삽입
+                  appendBubble('ai', evt.content, 'confirm');
+                }
+              } catch (_) {
+                // JSON 파싱 실패 시 무시 (스트리밍 중간 청크)
+              }
+            });
+
+            read();
+          });
+        }
+        read();
+      }).catch(() => {
+        document.getElementById('chatLoading').style.display = 'none';
+        appendBubble('system', '오류가 발생했습니다. 잠시 후 다시 시도해주세요.', 'error');
+      });
+    }
+
+    /**
+     * 버블 DOM 추가
+     * @param {string} role   - 'user' | 'ai' | 'system'
+     * @param {string} content - 텍스트 또는 HTML 문자열
+     * @param {string} type   - 'text' | 'card' | 'confirm' | 'error'
+     * @returns {HTMLElement}
+     */
+    function appendBubble(role, content, type) {
+      const container = document.getElementById('chatMessages');
+      const wrap = document.createElement('div');
+      wrap.className = `chat-bubble-wrap chat-bubble-wrap--${role}`;
+
+      const bubble = document.createElement('div');
+      bubble.className = `chat-bubble chat-bubble--${role}`;
+
+      if (type === 'text') {
+        const span = document.createElement('span');
+        span.className = 'chat-bubble__text';
+        span.textContent = content;
+        bubble.appendChild(span);
+        if (role === 'ai') bubble.classList.add('chat-bubble--typing');
+
+      } else if (type === 'card' || type === 'confirm') {
+        bubble.innerHTML = content;  // 서버에서 렌더링된 HTML 카드/모달
+
+      } else if (type === 'error') {
+        bubble.className = 'chat-bubble chat-bubble--system chat-bubble--error';
+        bubble.textContent = content;
+      }
+
+      wrap.appendChild(bubble);
+      container.appendChild(wrap);
+      container.scrollTop = container.scrollHeight;
+
+      return bubble;
+    }
+
+    // 외부에서 호출 가능하도록 노출 (confirm-modal.html과 연동)
+    window.chatAppendBubble = appendBubble;
+  </script>
+</th:block>
+
+</html>

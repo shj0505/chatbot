@@ -1,0 +1,61 @@
+{
+    "scenario": "PAYMENT_INQUIRY",
+    "loadingText": "영수증 발송 중...",
+    "steps": [
+        {
+            "stepId": 0,
+            "tier": "A",
+            "event": "message",
+            "content": "결제 내역을 불러왔어요."
+        },
+        {
+            "stepId": 1,
+            "tier": "B",
+            "event": "card",
+            "actionId": "get_payment_history",
+            "data": {
+                "payments": [
+                    {
+                        "date": "2026.03.10",
+                        "product": "단백질 강화 식단 (2주)",
+                        "total": "152,000원",
+                        "method": "신한카드 (****1234)",
+                        "installment": "3개월 할부",
+                        "status": "결제완료",
+                        "cashReceipt": "미신청"
+                    },
+                    {
+                        "date": "2026.03.08",
+                        "product": "7일 균형 식단 A코스",
+                        "total": "89,000원",
+                        "method": "카카오페이",
+                        "installment": "일시불",
+                        "status": "결제완료",
+                        "cashReceipt": "발급완료"
+                    }
+                ]
+            }
+        },
+        {
+            "stepId": 2,
+            "tier": "D",
+            "event": "confirm",
+            "summary": "등록된 이메일(kim***@pulmuone.com)로 3월 결제 영수증을 발송합니다.",
+            "actionId": "send_receipt"
+        },
+        {
+            "stepId": "3a",
+            "tier": "D",
+            "event": "result",
+            "status": "success",
+            "content": "✅ 영수증이 이메일로 발송되었습니다. 받은 편지함을 확인해 주세요."
+        },
+        {
+            "stepId": "3b",
+            "tier": "D",
+            "event": "result",
+            "status": "cancelled",
+            "content": "영수증 발송을 취소했습니다."
+        }
+    ]
+}

@@ -1,0 +1,48 @@
+{
+    "scenario": "CHALLENGE",
+    "loadingText": "미션 완료 기록 중...",
+    "steps": [
+        {
+            "stepId": 0,
+            "tier": "A",
+            "event": "message",
+            "content": "회원님이 참여 중인 챌린지 현황입니다. 오늘 미션을 확인해 보세요!"
+        },
+        {
+            "stepId": 1,
+            "tier": "B",
+            "event": "card",
+            "actionId": "get_challenge_status",
+            "data": {
+                "challengeName": "21일 건강 식단 챌린지",
+                "progress": 14,
+                "total": 21,
+                "streak": 7,
+                "todayMission": "채소 반찬 2가지 이상 섭취하기",
+                "reward": "🏆 다이아 배지 획득 가능 (D-7)",
+                "participants": 1284
+            }
+        },
+        {
+            "stepId": 2,
+            "tier": "D",
+            "event": "confirm",
+            "summary": "오늘 미션 '채소 반찬 2가지 이상 섭취하기'를 완료로 기록합니다.",
+            "actionId": "complete_mission"
+        },
+        {
+            "stepId": "3a",
+            "tier": "D",
+            "event": "result",
+            "status": "success",
+            "content": "✅ 오늘 미션 완료! 🔥 연속 8일째 달성 중입니다. 계속 화이팅!"
+        },
+        {
+            "stepId": "3b",
+            "tier": "D",
+            "event": "result",
+            "status": "cancelled",
+            "content": "미션 완료 기록을 취소했습니다."
+        }
+    ]
+}

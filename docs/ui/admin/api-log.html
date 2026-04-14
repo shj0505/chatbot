@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API 실행 로그 — 풀무원 AI 관리자</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/admin.css">
+    <script src="js/pagination.js"></script>
+    <style>
+        /* ── api-log 전용 스타일 ── */
+        :root { --fail:#e53935; --warn:#f59e0b; --timeout:#7c3aed; }
+
+        /* 드로어 레이어 — admin.css overlay 위에 표시 */
+        #overlay { z-index: 1000; }
+        #drawer  { z-index: 1001; }
+
+        /* KPI 카드 클릭 필터 */
+        .meta-card.kpi-btn { cursor:pointer; transition:border-color .2s, transform .15s, box-shadow .15s; }
+        .meta-card.kpi-btn:hover { transform:translateY(-2px); box-shadow:var(--shadow-sm); }
+        .meta-card.kpi-btn.active { border-color:var(--primary); background:var(--primary-light); }
+
+        /* 상태 배지 색상 변수 */
+
+        /* 상태 배지 */
+        .status-badge { display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:20px; font-size:10px; font-weight:700; white-space:nowrap; }
+        .sb-success   { background:#e8f9f1; color:#0d9e62; }
+        .sb-fail      { background:#fce4ec; color:#c62828; }
+        .sb-timeout   { background:#f3e8ff; color:#6d28d9; }
+        .sb-exception { background:#fff3e0; color:#b45309; }
+
+        /* 응답시간 바 */
+        .rt-bar { display:flex; align-items:center; gap:6px; }
+        .rt-bg  { height:5px; background:#f0f2f5; border-radius:3px; width:60px; overflow:hidden; }
+        .rt-fill { height:100%; border-radius:3px; }
+        .rt-fast    { background:var(--primary); }
+        .rt-mid     { background:var(--warn);    }
+        .rt-slow    { background:var(--fail);    }
+        .rt-timeout { background:var(--timeout); }
+
+        /* 상세 드로어 */
+        .drawer {
+            position:fixed; right:0; top:0; height:100vh; width:540px;
+            background:#fff; z-index:101;
+            display:flex; flex-direction:column;
+            transform:translateX(100%);
+            transition:transform .3s cubic-bezier(.4,0,.2,1);
+            box-shadow:-8px 0 32px rgba(0,0,0,.12);
+        }
+        .drawer.show { transform:translateX(0); }
+        .drawer-header { padding:18px 22px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; flex-shrink:0; }
+        .drawer-title  { font-size:15px; font-weight:700; }
+        .drawer-close  { background:none; border:none; font-size:20px; cursor:pointer; color:var(--text-muted); }
+        .drawer-body   { flex:1; overflow-y:auto; padding:18px 22px; display:flex; flex-direction:column; gap:16px; }
+
+        /* 코드 블록 */
+        .code-block { background:#1e1e2e; border-radius:10px; padding:14px 16px; font-family:'JetBrains Mono',monospace; font-size:11px; line-height:1.7; color:#cdd6f4; overflow-x:auto; position:relative; }
+        .code-copy  { position:absolute; top:8px; right:10px; background:rgba(255,255,255,.1); border:none; color:#cdd6f4; padding:3px 9px; border-radius:5px; font-size:10px; cursor:pointer; font-family:'Noto Sans KR',sans-serif; }
+        .code-copy:hover { background:rgba(255,255,255,.2); }
+        .json-key  { color:#89dceb; } .json-str  { color:#a6e3a1; }
+        .json-num  { color:#fab387; } .json-bool { color:#cba6f7; } .json-null { color:#f38ba8; }
+        .code-label { font-size:10px; font-weight:700; color:var(--text-muted); letter-spacing:.06em; margin-bottom:6px; }
+
+        /* 정보 행 */
+        .info-row { display:flex; justify-content:space-between; align-items:center; padding:9px 0; border-bottom:1px solid #f5f6f8; font-size:13px; }
+        .info-row:last-child { border-bottom:none; }
+        .info-lbl { color:var(--text-muted); font-size:12px; }
+        .info-val  { font-weight:600; }
+    </style>
+</head>
+<body>
+    <div class="layout">
+        <aside class="sidebar">
+            <a href="overview.html" class="sidebar-logo">
+                <div class="sidebar-logo-icon">🌿</div>
+                <div>
+                    <div class="sidebar-logo-text">디자인밀 AI</div>
+                    <div class="sidebar-logo-sub">관리자 콘솔</div>
+                </div>
+            </a>
+            <div id="nav-placeholder"></div>
+            <script src="js/nav-loader.js"></script>
+            <div class="sidebar-footer">풀무원 디자인밀 AI · POC v1.0</div>
+        </aside>
+
+        <div class="main">
+            <div class="topbar">
+                <div class="topbar-title">⚡ API 실행 로그</div>
+                <div class="topbar-right">
+                    <button class="btn btn-outline btn-sm" onclick="exportLogs()">📥 CSV 내보내기</button>
+                    <button class="btn btn-primary btn-sm" onclick="simulateCall()">▶ 호출 테스트</button>
+                </div>
+            </div>
+
+            <div class="content">
+                <!-- KPI -->
+                <div class="meta-row" style="grid-template-columns:repeat(5,1fr)">
+                    <div class="meta-card kpi-btn active" id="kpi-btn-all" onclick="setKpi('all')">
+                        <div class="meta-icon" style="background:#e8f0fe">⚡</div>
+                        <div><div class="meta-val" id="kpi-total">0</div><div class="meta-label">전체 호출</div></div>
+                    </div>
+                    <div class="meta-card kpi-btn" id="kpi-btn-success" onclick="setKpi('success')">
+                        <div class="meta-icon" style="background:#e8f9f1">✅</div>
+                        <div><div class="meta-val" id="kpi-success" style="color:var(--primary)">0</div><div class="meta-label">성공</div></div>
+                    </div>
+                    <div class="meta-card kpi-btn" id="kpi-btn-fail" onclick="setKpi('fail')">
+                        <div class="meta-icon" style="background:#fce4ec">❌</div>
+                        <div><div class="meta-val" id="kpi-fail" style="color:var(--fail)">0</div><div class="meta-label">실패</div></div>
+                    </div>
+                    <div class="meta-card kpi-btn" id="kpi-btn-timeout" onclick="setKpi('timeout')">
+                        <div class="meta-icon" style="background:#f3e8ff">⏱️</div>
+                        <div><div class="meta-val" id="kpi-timeout" style="color:var(--timeout)">0</div><div class="meta-label">타임아웃</div></div>
+                    </div>
+                    <div class="meta-card" style="cursor:default">
+                        <div class="meta-icon" style="background:#fff3e0">📡</div>
+                        <div><div class="meta-val" id="kpi-avg">0ms</div><div class="meta-label">평균 응답시간</div></div>
+                    </div>
+                </div>
+
+                <!-- 필터 -->
+                <div style="display:flex;flex-direction:column;gap:0;margin-bottom:20px">
+                    <!-- 1행: 기간 범위 -->
+                    <div class="filter-bar" style="margin-bottom:0;flex-wrap:nowrap;align-items:center">
+                        <select class="filter-select" id="f-months" onchange="applyMonthPreset()" style="flex:0 0 auto">
+                            <option value="1">최근 1개월</option>
+                            <option value="3">최근 3개월</option>
+                            <option value="6">최근 6개월</option>
+                            <option value="12">최근 12개월</option>
+                            <option value="custom">직접 입력</option>
+                        </select>
+                        <span style="font-size:12px;color:var(--text-muted);flex-shrink:0">시작일</span>
+                        <input type="date" class="filter-select" id="f-date-start" onchange="onDateChange()" style="flex:0 0 auto;cursor:pointer">
+                        <span style="font-size:12px;color:var(--text-muted);flex-shrink:0">종료일</span>
+                        <input type="date" class="filter-select" id="f-date-end"   onchange="onDateChange()" style="flex:0 0 auto;cursor:pointer">
+                        <button class="btn btn-outline btn-sm" onclick="clearDateFilter()" style="flex-shrink:0">초기화</button>
+                    </div>
+                    <!-- 2행: 검색 + 필터 셀렉트 -->
+                    <div class="filter-bar" style="margin-bottom:0">
+                        <input class="search-input" id="fsearch" placeholder="🔍 액션명, 인텐트, 세션 ID 검색..." oninput="applyFilter()">
+                        <select class="filter-select" id="fstatus" onchange="applyFilter()">
+                            <option value="">전체 상태</option>
+                            <option value="success">✅ 성공</option>
+                            <option value="fail">❌ 실패</option>
+                            <option value="timeout">⏱️ 타임아웃</option>
+                            <option value="exception">⚠️ 예외</option>
+                        </select>
+                        <select class="filter-select" id="fmethod" onchange="applyFilter()">
+                            <option value="">전체 Method</option>
+                            <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 테이블 -->
+                <div class="tbl-wrap">
+                    <table class="tbl">
+                        <thead><tr>
+                            <th style="width:140px">시간</th>
+                            <th style="width:80px">Method</th>
+                            <th>액션(API)</th>
+                            <th>인텐트</th>
+                            <th style="width:90px">상태</th>
+                            <th style="width:120px">응답시간</th>
+                            <th style="width:70px">HTTP</th>
+                        </tr></thead>
+                        <tbody id="log-body"></tbody>
+                    </table>
+                    <div class="pagination" id="pagination"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 상세 드로어 -->
+    <div class="overlay" id="overlay" onclick="closeDrawer()"></div>
+    <div class="drawer"  id="drawer">
+        <div class="drawer-header">
+            <div class="drawer-title" id="drawer-title">API 실행 상세</div>
+            <button class="drawer-close" onclick="closeDrawer()">✕</button>
+        </div>
+        <div class="drawer-body" id="drawer-body"></div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        /* ── Mock Data ── */
+        const ACTIONS = [
+            { name:'배송일 변경',    endpoint:'/api/v1/delivery/schedule', method:'PUT',    intent:'SCHEDULE_CHANGE',  agent:'Schedule Agent' },
+            { name:'배송 중지',      endpoint:'/api/v1/delivery/pause',    method:'POST',   intent:'DELIVERY_PAUSE',   agent:'CS Agent'       },
+            { name:'배송 재개',      endpoint:'/api/v1/delivery/resume',   method:'POST',   intent:'DELIVERY_RESUME',  agent:'CS Agent'       },
+            { name:'주문 조회',      endpoint:'/api/v1/orders',            method:'GET',    intent:'ORDER_INQUIRY',    agent:'CS Agent'       },
+            { name:'주문 취소',      endpoint:'/api/v1/orders/{id}/cancel',method:'DELETE', intent:'ORDER_CANCEL',     agent:'CS Agent'       },
+            { name:'결제 정보 조회', endpoint:'/api/v1/payments',          method:'GET',    intent:'PAYMENT',          agent:'CS Agent'       },
+            { name:'영양 분석',      endpoint:'/api/v1/nutrition/analyze', method:'POST',   intent:'NUTRITION_CONSULT',agent:'Nutrition Agent'},
+            { name:'식단 저장',      endpoint:'/api/v1/nutrition/diary',   method:'POST',   intent:'NUTRITION_CONSULT',agent:'Nutrition Agent'},
+            { name:'메뉴 변경',      endpoint:'/api/v1/subscription/menu', method:'PATCH',  intent:'MENU_CHANGE',      agent:'Schedule Agent' },
+            { name:'챌린지 조회',    endpoint:'/api/v1/challenge/status',  method:'GET',    intent:'CHALLENGE',        agent:'CS Agent'       },
+        ];
+        const STATUS_POOL = ['success','success','success','success','fail','timeout','exception'];
+        const HTTP_CODE   = { success:200, fail:400, timeout:504, exception:500 };
+        const REQ_BODIES  = {
+            PUT:    { customerId:'cust_9a82f1', newDate:'2024-03-19',   reason:'고객 요청' },
+            POST:   { customerId:'cust_9a82f1', startDate:'2024-03-11', endDate:'2024-03-18' },
+            GET:    { customerId:'cust_9a82f1', limit:10, offset:0 },
+            DELETE: { orderId:'ord_7b3c2a',     reason:'고객 변심' },
+            PATCH:  { customerId:'cust_9a82f1', menuId:'menu_diet_lv2' },
+        };
+        const RESP_BODIES = {
+            success:   { status:'ok',        message:'처리 완료',           updatedAt:'2024-03-10T14:01:22Z' },
+            fail:      { status:'error',      code:'E4001', message:'요청 파라미터 오류', detail:'newDate는 오늘 이후 날짜여야 합니다.' },
+            timeout:   { status:'timeout',    message:'응답 시간 초과 (10s)', retryAfter:30 },
+            exception: { status:'exception',  code:'E5001', message:'내부 서버 오류',    traceId:'trace_c9e2f1b3' },
+        };
+
+        let LOGS = [], filteredLogs = [], currentChip = 'all', currentPage = 1;
+        const PAGE_SIZE = 10;
+
+        const pad = n => String(n).padStart(2,'0');
+        function randInt(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+        function randItem(a){ return a[Math.floor(Math.random()*a.length)]; }
+
+        function generateLogs(n=60) {
+            const logs=[], now=Date.now();
+            for (let i=0; i<n; i++) {
+                const action=randItem(ACTIONS), status=randItem(STATUS_POOL);
+                const rt = status==='timeout' ? 10000+randInt(0,2000) : status==='success' ? randInt(80,900) : randInt(200,1500);
+                const ts = new Date(now-(n-i)*randInt(30,180)*1000);
+                logs.push({
+                    id:`LOG-${String(n-i).padStart(5,'0')}`, ts,
+                tsStr:`${pad(ts.getFullYear())}-${pad(ts.getMonth()+1)}-${pad(ts.getDate())} ${pad(ts.getHours())}:${pad(ts.getMinutes())}`,
+                    action:action.name, endpoint:action.endpoint, method:action.method,
+                    intent:action.intent, agent:action.agent,
+                    status, httpCode:HTTP_CODE[status], rt,
+                    sessionId:`SS-${randInt(10000,99999)}`,
+                    userId:`user_***${randInt(1,9)}`,
+                    reqBody:REQ_BODIES[action.method]||{},
+                    respBody:RESP_BODIES[status]||{},
+                    retryCount:status==='timeout'?randInt(0,2):0,
+                });
+            }
+            return logs;
+        }
+
+        function fmtRt(ms){ return ms>=10000?'T/O':ms>=1000?(ms/1000).toFixed(1)+'s':ms+'ms'; }
+        function rtCls(status,ms){ if(status==='timeout')return'rt-timeout'; if(ms<300)return'rt-fast'; if(ms<800)return'rt-mid'; return'rt-slow'; }
+        function rtPct(status,ms){ return status==='timeout'?100:Math.min(100,Math.round(ms/15)); }
+        function rtColor(status,ms){ return status==='timeout'?'var(--timeout)':ms<300?'var(--primary)':ms<800?'var(--warn)':'var(--fail)'; }
+        function httpColor(code){ return code>=500?'var(--fail)':code>=400?'var(--warn)':'var(--primary)'; }
+
+        function methodBadge(m){
+            const cls={GET:'m-get',POST:'m-post',PUT:'m-put',DELETE:'m-delete',PATCH:'m-patch'};
+            return `<span class="method-badge ${cls[m]||'m-get'}">${m}</span>`;
+        }
+        function statusBadge(s){
+            const map={success:['sb-success','✅ 성공'],fail:['sb-fail','❌ 실패'],timeout:['sb-timeout','⏱️ 타임아웃'],exception:['sb-exception','⚠️ 예외']};
+            const[cls,label]=map[s]||['sb-success',s];
+            return `<span class="status-badge ${cls}">${label}</span>`;
+        }
+
+        // ── KPI 클릭 필터 ──
+        function setKpi(val){
+            document.querySelectorAll('.kpi-btn').forEach(k => k.classList.remove('active'));
+            const btn = document.getElementById('kpi-btn-' + val);
+            if (btn) btn.classList.add('active');
+            document.getElementById('fstatus').value = val === 'all' ? '' : val;
+            applyFilter();
+        }
+
+        // ── 날짜 필터 헬퍼 ──
+        function applyMonthPreset(){
+            const val=document.getElementById('f-months').value;
+            if(val==='custom'){
+                document.getElementById('f-date-start').value='';
+                document.getElementById('f-date-end').value='';
+                return;
+            }
+            if(!val){
+                document.getElementById('f-date-start').value='';
+                document.getElementById('f-date-end').value='';
+                applyFilter(); return;
+            }
+            const end=new Date(), start=new Date();
+            start.setMonth(start.getMonth()-parseInt(val));
+            document.getElementById('f-date-end').value  =end.toISOString().slice(0,10);
+            document.getElementById('f-date-start').value=start.toISOString().slice(0,10);
+            applyFilter();
+        }
+        function onDateChange(){
+            const s=document.getElementById('f-date-start').value;
+            const e=document.getElementById('f-date-end').value;
+            if(s&&e){ document.getElementById('f-months').value='custom'; applyFilter(); }
+        }
+        function clearDateFilter(){
+            document.getElementById('f-months').value = '1';
+            applyMonthPreset();  // 최근 1개월로 리셋
+        }
+
+        function applyFilter(){
+            const q  =document.getElementById('fsearch').value.toLowerCase();
+            const st =document.getElementById('fstatus').value;
+            const m  =document.getElementById('fmethod').value;
+            const ds =document.getElementById('f-date-start').value;
+            const de =document.getElementById('f-date-end').value;
+            filteredLogs=LOGS.filter(l=>{
+                const mq=!q||l.action.includes(q)||l.intent.toLowerCase().includes(q)||l.sessionId.toLowerCase().includes(q)||l.endpoint.includes(q);
+                const mDate = ds||de ? (() => {
+                    const d=l.ts.toISOString().slice(0,10);
+                    return (!ds||d>=ds)&&(!de||d<=de);
+                })() : true;
+                return (!st||l.status===st)&&mq&&(!m||l.method===m)&&mDate;
+            });
+            currentPage=1; renderTable(); renderKPI();  // ← currentPage 리셋 필수
+        }
+
+        function renderTable(){
+            const page = PaginationUtil.paginate(filteredLogs, currentPage, PAGE_SIZE);
+            document.getElementById('log-body').innerHTML = page.map(l=>`
+                <tr onclick="openDrawer('${l.id}')">
+                    <td style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-muted)">${l.tsStr}</td>
+                    <td>${methodBadge(l.method)}</td>
+                    <td>
+                        <div style="font-size:13px;font-weight:600">${l.action}</div>
+                        <div style="font-size:10px;color:var(--text-muted);font-family:'JetBrains Mono',monospace">${l.endpoint}</div>
+                    </td>
+                    <td style="font-size:11px;font-weight:600;color:var(--text-muted)">${l.intent}</td>
+                    <td>${statusBadge(l.status)}</td>
+                    <td>
+                        <div class="rt-bar">
+                            <div class="rt-bg"><div class="rt-fill ${rtCls(l.status,l.rt)}" style="width:${rtPct(l.status,l.rt)}%"></div></div>
+                            <span style="font-size:11px;font-weight:700;color:${rtColor(l.status,l.rt)}">${fmtRt(l.rt)}</span>
+                        </div>
+                    </td>
+                    <td style="font-size:11px;font-weight:700;font-family:'JetBrains Mono',monospace;color:${httpColor(l.httpCode)}">${l.httpCode}</td>
+                </tr>`).join('') || '<tr><td colspan="7" style="text-align:center;padding:30px;color:var(--text-muted)">검색 결과가 없습니다.</td></tr>';
+
+            PaginationUtil.render({ total: filteredLogs.length, currentPage, pageSize: PAGE_SIZE, goPageFn: 'goPage' });
+        }
+
+        function goPage(p) {
+            const totalPages = Math.ceil(filteredLogs.length / PAGE_SIZE);
+            if (p < 1 || p > totalPages) return;
+            currentPage = p;
+            renderTable();
+        }
+
+        function renderKPI(){
+            // KPI 카드 = 시스템 전체 상태 지표 (키워드·상태·Method 필터와 무관)
+            // 날짜 기간 필터만 연동 (기간 통계는 의미 있음)
+            const ds = document.getElementById('f-date-start').value;
+            const de = document.getElementById('f-date-end').value;
+            const src = (ds || de)
+                ? LOGS.filter(l => {
+                    const d = l.ts.toISOString().slice(0, 10);
+                    return (!ds || d >= ds) && (!de || d <= de);
+                  })
+                : LOGS;  // 날짜 미선택 시 전체
+
+            document.getElementById('kpi-total').textContent   = src.length;
+            document.getElementById('kpi-success').textContent = src.filter(l => l.status === 'success').length;
+            document.getElementById('kpi-fail').textContent    = src.filter(l => l.status === 'fail').length;
+            document.getElementById('kpi-timeout').textContent = src.filter(l => l.status === 'timeout').length;
+            const nt = src.filter(l => l.status !== 'timeout');
+            document.getElementById('kpi-avg').textContent = (nt.length ? Math.round(nt.reduce((s, l) => s + l.rt, 0) / nt.length) : 0) + 'ms';
+        }
+
+        function openDrawer(id){
+            const l=LOGS.find(x=>x.id===id); if(!l) return;
+            document.getElementById('drawer-title').textContent=`${l.action} · ${l.id}`;
+            const ts=l.ts;
+            document.getElementById('drawer-body').innerHTML=`
+                <div>
+                    <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
+                        ${statusBadge(l.status)} ${methodBadge(l.method)}
+                        <span style="font-size:11px;font-weight:700;font-family:'JetBrains Mono',monospace;color:${httpColor(l.httpCode)}">HTTP ${l.httpCode}</span>
+                        <span style="font-size:11px;font-weight:700;color:${rtColor(l.status,l.rt)}">⏱ ${fmtRt(l.rt)}</span>
+                    </div>
+                    <div class="info-row"><span class="info-lbl">Endpoint</span><span class="info-val" style="font-family:'JetBrains Mono',monospace;font-size:11px">${l.endpoint}</span></div>
+                    <div class="info-row"><span class="info-lbl">인텐트</span><span class="info-val">${l.intent}</span></div>
+                    <div class="info-row"><span class="info-lbl">Agent</span><span class="info-val">${l.agent}</span></div>
+                    <div class="info-row"><span class="info-lbl">세션 ID</span><span class="info-val" style="font-family:'JetBrains Mono',monospace;font-size:11px">${l.sessionId}</span></div>
+                    <div class="info-row"><span class="info-lbl">사용자</span><span class="info-val" style="font-family:'JetBrains Mono',monospace;font-size:11px">${l.userId}</span></div>
+                    <div class="info-row"><span class="info-lbl">호출 시각</span><span class="info-val">${ts.getFullYear()}-${pad(ts.getMonth()+1)}-${pad(ts.getDate())} ${pad(ts.getHours())}:${pad(ts.getMinutes())}:${pad(ts.getSeconds())}</span></div>
+                    ${l.retryCount>0?`<div class="info-row"><span class="info-lbl">재시도 횟수</span><span class="info-val" style="color:var(--timeout)">${l.retryCount}회</span></div>`:''}
+                </div>
+                <div>
+                    <div class="code-label">📤 Request Body</div>
+                    <div class="code-block">${syntaxHL(l.reqBody)}<button class="code-copy" onclick="copyCode(this,'${JSON.stringify(l.reqBody).replace(/'/g,"\\'")}')">복사</button></div>
+                </div>
+                <div>
+                    <div class="code-label">📥 Response Body ${l.status==='timeout'?'<span style="color:var(--timeout);margin-left:6px">⏱ 타임아웃 — 응답 없음</span>':''}</div>
+                    <div class="code-block">${syntaxHL(l.respBody)}<button class="code-copy" onclick="copyCode(this,'${JSON.stringify(l.respBody).replace(/'/g,"\\'")}')">복사</button></div>
+                </div>`;
+            document.getElementById('overlay').classList.add('show');
+            document.getElementById('drawer').classList.add('show');
+        }
+
+        function closeDrawer(){
+            document.getElementById('overlay').classList.remove('show');
+            document.getElementById('drawer').classList.remove('show');
+        }
+
+        function syntaxHL(obj){
+            return JSON.stringify(obj,null,2)
+                .replace(/(\".*?\")(\s*:)/g,'<span class="json-key">$1</span>$2')
+                .replace(/: (\".*?\")/g,': <span class="json-str">$1</span>')
+                .replace(/: (\d+\.?\d*)/g,': <span class="json-num">$1</span>')
+                .replace(/: (true|false)/g,': <span class="json-bool">$1</span>')
+                .replace(/: (null)/g,': <span class="json-null">$1</span>');
+        }
+
+        function copyCode(btn,text){
+            try{ navigator.clipboard.writeText(JSON.parse('"'+text.replace(/\\'/g,"'")+'"')); btn.textContent='✅'; }
+            catch(e){ btn.textContent='⚠️'; }
+            setTimeout(()=>btn.textContent='복사',1800);
+        }
+
+        function simulateRetry(id){
+            const l=LOGS.find(x=>x.id===id); if(!l) return;
+            l.status='success'; l.httpCode=200; l.rt=randInt(120,400); l.respBody=RESP_BODIES.success;
+            showToast(`✅ ${l.action} 재호출 성공 (${l.rt}ms)`);
+            closeDrawer(); applyFilter();
+        }
+
+        function simulateCall(){
+            const action=randItem(ACTIONS), status=randItem(['success','success','fail','timeout']);
+            const rt=status==='timeout'?10500:randInt(80,900), now=new Date();
+            LOGS.unshift({
+                id:`LOG-SIM-${randInt(10000,99999)}`, ts:now,
+                tsStr:`${pad(now.getFullYear())}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`,
+                action:action.name, endpoint:action.endpoint, method:action.method,
+                intent:action.intent, agent:action.agent,
+                status, httpCode:HTTP_CODE[status], rt,
+                sessionId:`SS-SIM-${randInt(10000,99999)}`,
+                userId:`user_***${randInt(1,9)}`,
+                reqBody:REQ_BODIES[action.method]||{}, respBody:RESP_BODIES[status]||{}, retryCount:0,
+            });
+            filteredLogs=[...LOGS]; applyFilter();
+            showToast(`▶ ${action.name}: ${status==='success'?'✅ 성공':status==='fail'?'❌ 실패':status==='timeout'?'⏱ 타임아웃':'⚠️ 예외'}`);
+        }
+
+
+        function exportLogs(){ showToast('📥 api-execution-log.csv 내보내기 완료 (시뮬레이션)'); }
+
+        function showToast(msg){
+            const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+            setTimeout(()=>t.classList.remove('show'),2800);
+        }
+
+        /* Init — 최근 1개월 기본 적용 */
+        LOGS = generateLogs(60);
+        filteredLogs = [...LOGS];
+        document.getElementById('f-months').value = '1';
+        applyMonthPreset();  // 날짜 설정 후 renderTable + renderKPI 호출
+    </script>
+</body>
+</html>

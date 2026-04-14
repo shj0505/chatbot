@@ -1,0 +1,64 @@
+{
+    "scenario": "PRODUCT_RECOMMEND",
+    "loadingText": "장바구니에 추가 중...",
+    "steps": [
+        {
+            "stepId": 0,
+            "tier": "B",
+            "event": "message",
+            "content": "회원님의 건강 목표와 최근 식단을 분석했어요. 맞춤 제품을 추천해 드릴게요."
+        },
+        {
+            "stepId": 1,
+            "tier": "C",
+            "event": "card",
+            "actionId": "get_product_recommendations",
+            "data": {
+                "products": [
+                    {
+                        "name": "7일 균형 식단 A코스",
+                        "price": "89,000원",
+                        "tag": "베스트셀러",
+                        "emoji": "🥗",
+                        "desc": "저탄고단·균형 영양 구성"
+                    },
+                    {
+                        "name": "단백질 강화 식단",
+                        "price": "76,000원",
+                        "tag": "근육 관리",
+                        "emoji": "💪",
+                        "desc": "닭가슴살·두부·계란 중심"
+                    },
+                    {
+                        "name": "저칼로리 다이어트 식단",
+                        "price": "68,000원",
+                        "tag": "다이어트",
+                        "emoji": "🌿",
+                        "desc": "1200kcal 이하 구성"
+                    }
+                ]
+            }
+        },
+        {
+            "stepId": 2,
+            "tier": "D",
+            "event": "confirm",
+            "summary": "선택한 제품을 장바구니에 추가합니다.",
+            "actionId": "add_to_cart"
+        },
+        {
+            "stepId": "3a",
+            "tier": "D",
+            "event": "result",
+            "status": "success",
+            "content": "✅ 장바구니에 추가되었습니다. 결제 페이지로 이동하시겠어요?"
+        },
+        {
+            "stepId": "3b",
+            "tier": "D",
+            "event": "result",
+            "status": "cancelled",
+            "content": "장바구니 추가를 취소했습니다."
+        }
+    ]
+}

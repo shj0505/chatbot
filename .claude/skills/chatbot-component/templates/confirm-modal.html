@@ -1,0 +1,131 @@
+<!--
+  CONFIRM_EXECUTE 확인 모달 템플릿 — D 유형
+  사용: <div th:replace="~{chatbot/components/modal-confirm :: confirmModal(${confirmData})}"></div>
+  confirmData 구조: { confirmMessage, slots, apiCode }
+-->
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+
+<th:block th:fragment="confirmModal(confirmData)">
+  <div class="chat-modal chat-modal--confirm" id="confirmModal-[[${confirmData.apiCode}]]">
+
+    <!-- 모달 헤더 -->
+    <div class="chat-modal__header">
+      <span class="chat-modal__title">변경 내용 확인</span>
+    </div>
+
+    <!-- 모달 바디 — confirmMessage와 슬롯 데이터 표시 -->
+    <div class="chat-modal__body">
+      <p class="chat-modal__message" th:text="${confirmData.confirmMessage}">
+        확인 메시지가 여기 표시됩니다.
+      </p>
+
+      <!-- 슬롯 데이터 상세 표시 (현재값 → 변경값 형태) -->
+      <dl class="chat-modal__detail">
+        <!--
+          도메인에 맞게 슬롯 필드를 직접 추가.
+          예시 (배송일 변경):
+          <dt>현재 배송일</dt>
+          <dd th:text="${confirmData.slots.currentDate}">-</dd>
+          <dt>변경 배송일</dt>
+          <dd th:text="${confirmData.slots.targetDate}">-</dd>
+        -->
+        <th:block th:each="entry : ${confirmData.slots}">
+          <dt th:text="${entry.key}">항목</dt>
+          <dd th:text="${entry.value}">값</dd>
+        </th:block>
+      </dl>
+    </div>
+
+    <!-- 모달 푸터 — 취소 / 확인 버튼 -->
+    <div class="chat-modal__footer">
+      <button type="button"
+              class="chat-modal__btn chat-modal__btn--cancel"
+              th:attr="data-modal-id=${'confirmModal-' + confirmData.apiCode}"
+              onclick="closeConfirmModal(this)">
+        취소
+      </button>
+      <button type="button"
+              class="chat-modal__btn chat-modal__btn--confirm"
+              th:attr="data-api-code=${confirmData.apiCode},
+                       data-slots=${#strings.toString(confirmData.slots)}"
+              onclick="submitConfirm(this)">
+        확인
+      </button>
+    </div>
+
+  </div>
+
+  <!-- 로딩 스피너 (API 호출 중) -->
+  <div class="chat-modal__loading" id="confirmLoading" style="display:none;">
+    <span class="chat-loading">● ● ●</span>
+  </div>
+
+  <script th:inline="javascript">
+    /**
+     * 확인 버튼 클릭 → /api/chat/action/confirm POST
+     */
+    function submitConfirm(btn) {
+      const apiCode = btn.getAttribute('data-api-code');
+      const slots   = JSON.parse(btn.getAttribute('data-slots') || '{}');
+
+      // 버튼 비활성화 (중복 클릭 방지)
+      btn.disabled = true;
+      document.getElementById('confirmLoading').style.display = 'flex';
+
+      fetch('/api/chat/action/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apiCode, slots })
+      })
+        .then(res => res.json())
+        .then(data => {
+          document.getElementById('confirmLoading').style.display = 'none';
+
+          if (data.success) {
+            // 성공: 모달 닫고 결과 버블 추가
+            closeConfirmModal(btn);
+            appendResultBubble(data.message || '처리가 완료되었습니다. ✓');
+          } else {
+            // 실패: 오류 메시지 + 상담사 연결 안내
+            appendErrorBubble(data.message || '처리에 실패했습니다.');
+            btn.disabled = false;
+          }
+        })
+        .catch(() => {
+          document.getElementById('confirmLoading').style.display = 'none';
+          appendErrorBubble('오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
+          btn.disabled = false;
+        });
+    }
+
+    /**
+     * 취소 버튼 클릭 → 모달 제거
+     */
+    function closeConfirmModal(el) {
+      const modalId = el.getAttribute('data-modal-id')
+        || el.closest('.chat-modal--confirm')?.id;
+      const modal = document.getElementById(modalId);
+      if (modal) modal.remove();
+    }
+
+    /**
+     * 결과 버블 추가 (성공)
+     * appendResultBubble, appendErrorBubble은 bubble.html의 공통 함수와 연동
+     */
+    function appendResultBubble(message) {
+      // bubble.html의 공통 함수 호출 또는 직접 DOM 추가
+      if (typeof window.chatAppendBubble === 'function') {
+        window.chatAppendBubble('ai', message, 'text');
+      }
+    }
+
+    function appendErrorBubble(message) {
+      if (typeof window.chatAppendBubble === 'function') {
+        window.chatAppendBubble('system', message + '\n[상담사 연결]', 'error');
+      }
+    }
+  </script>
+</th:block>
+
+</html>

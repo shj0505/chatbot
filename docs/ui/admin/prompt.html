@@ -1,0 +1,1570 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>프롬프트 관리 — 풀무원 AI 관리자</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=JetBrains+Mono:wght@400;600&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="css/admin.css">
+    <style>
+        /* ── prompt.html 전용 스타일 (admin.css 기반) ── */
+        /* reset / :root / html / sidebar / topbar / btn / toggle / toast → admin.css 제공 */
+
+        /* master-detail 레이아웃은 admin.css .content.master-detail / .master-pane / .detail-pane 사용 */
+        /* Agent 목록 아이템 내부 요소 (master-item 위에 올라가는 prompt.html 고유 구조) */
+
+        .ali-avatar {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            flex-shrink: 0
+        }
+        .ali-info { flex: 1 }
+        .ali-name  { font-size: 13px; font-weight: 700; margin-bottom: 2px }
+        .ali-sub   { font-size: 10px; color: var(--text-muted) }
+        .ali-badge {
+            font-size: 10px;
+            font-weight: 600;
+            padding: 2px 7px;
+            border-radius: 10px;
+            background: var(--primary-light);
+            color: var(--primary-dark)
+        }
+
+        /* ── prompt.html 고유 버튼 스타일 (없으면 구돉 불가) ── */
+        .btn-warn {
+            background: #fff3e0;
+            color: #e65100;
+            border: 1px solid #ffcc80
+        }
+        .btn-warn:hover { background: #ffe0b2 }
+
+        /* admin.css .btn-danger는 릹낙 배경색 팅 스타일 — 프롬프트 배포는 Solid Red 필요 */
+        .btn-danger {
+            background: #ef4444 !important;
+            color: #fff !important
+        }
+        .btn-danger:hover    { background: #dc2626 !important }
+        .btn-danger:disabled { background: #fca5a5 !important; cursor: not-allowed }
+
+        .editor-tabs {
+            display: flex;
+            background: #fff;
+            border-bottom: 1px solid var(--border);
+            padding: 0 20px;
+            gap: 0
+        }
+
+        .editor-tab {
+            padding: 14px 18px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            color: var(--text-muted);
+            border-bottom: 2px solid transparent;
+            margin-bottom: -1px;
+            transition: all .2s
+        }
+
+        .editor-tab:hover {
+            color: var(--text)
+        }
+
+        .editor-tab.active {
+            color: var(--primary);
+            border-bottom-color: var(--primary)
+        }
+
+        .editor-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px
+        }
+
+        .tab-pane {
+            display: none
+        }
+
+        .tab-pane.active {
+            display: block
+        }
+
+        /* Prompt editor area */
+        .prompt-card {
+            background: #fff;
+            border: 1.5px solid var(--border);
+            border-radius: 14px;
+            margin-bottom: 16px;
+            overflow: hidden
+        }
+
+        .prompt-card-hd {
+            padding: 14px 18px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #f9fafb
+        }
+
+        .prompt-card-title {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-muted);
+            letter-spacing: .05em;
+            display: flex;
+            align-items: center;
+            gap: 8px
+        }
+
+        .prompt-card-body {
+            padding: 0
+        }
+
+        .prompt-textarea {
+            width: 100%;
+            min-height: 200px;
+            border: none;
+            padding: 18px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            line-height: 1.8;
+            color: var(--text);
+            resize: vertical;
+            outline: none;
+            background: #fff
+        }
+
+        .prompt-textarea:focus {
+            background: #fffdf5
+        }
+
+        /* Variable chips */
+        .var-chips {
+            padding: 10px 18px;
+            background: #f9fafb;
+            border-top: 1px solid var(--border);
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap
+        }
+
+        .var-chip {
+            display: inline-block;
+            padding: 3px 10px;
+            background: #e8f0fe;
+            color: #1565c0;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: 'JetBrains Mono', monospace;
+            transition: all .15s
+        }
+
+        .var-chip:hover {
+            background: #1565c0;
+            color: #fff
+        }
+
+        /* Tool Schema */
+        .tool-card {
+            background: #fff;
+            border: 1.5px solid var(--border);
+            border-radius: 14px;
+            margin-bottom: 12px;
+            overflow: hidden
+        }
+
+        .tool-card-hd {
+            padding: 12px 16px;
+            background: #f9fafb;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between
+        }
+
+        .tool-name {
+            font-size: 13px;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace
+        }
+
+        .tool-desc {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 2px
+        }
+
+        .tool-toggle-row {
+            display: flex;
+            align-items: center;
+            gap: 8px
+        }
+
+        .tool-status {
+            font-size: 11px;
+            color: var(--text-muted)
+        }
+
+
+        .tool-params {
+            padding: 12px 16px
+        }
+
+        .tool-param-row {
+            display: flex;
+            gap: 8px;
+            align-items: flex-start;
+            margin-bottom: 8px;
+            font-size: 12px
+        }
+
+        .tp-name {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 600;
+            color: var(--text);
+            min-width: 120px
+        }
+
+        .tp-type {
+            padding: 2px 8px;
+            background: #f3e8ff;
+            color: #7c3aed;
+            border-radius: 4px;
+            font-size: 10px;
+            font-family: 'JetBrains Mono', monospace;
+            align-self: flex-start;
+            white-space: nowrap
+        }
+
+        .tp-req {
+            color: #c62828;
+            font-size: 10px;
+            font-weight: 700;
+            align-self: flex-start;
+            white-space: nowrap
+        }
+
+        .tp-desc {
+            color: var(--text-muted);
+            flex: 1
+        }
+
+        /* Version History */
+        .version-table {
+            width: 100%;
+            border-collapse: collapse
+        }
+
+        .version-table th {
+            text-align: left;
+            padding: 8px 14px;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-muted);
+            background: #f9fafb;
+            border-bottom: 1px solid var(--border)
+        }
+
+        .version-table td {
+            padding: 11px 14px;
+            font-size: 12px;
+            border-bottom: 1px solid #f5f6f8
+        }
+
+        .version-table tr:last-child td {
+            border-bottom: none
+        }
+
+        .version-table tr:hover td {
+            background: #fafbfc
+        }
+
+        .ver-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            background: #e8f9f1;
+            color: var(--primary-dark);
+            border-radius: 6px;
+            font-size: 10px;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace
+        }
+
+        .ver-badge.current {
+            background: var(--primary);
+            color: #fff
+        }
+
+        /* Security & Approval */
+        .security-banner {
+            background: linear-gradient(135deg, #fef2f2, #fff1f2);
+            border: 1px solid #fecaca;
+            border-radius: 10px;
+            padding: 14px 18px;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 12px;
+            color: #991b1b
+        }
+
+        .security-banner-icon {
+            font-size: 20px;
+            flex-shrink: 0
+        }
+
+        .approval-pipeline {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 16px;
+            padding: 16px 20px;
+            background: #fff;
+            border: 1.5px solid var(--border);
+            border-radius: 12px
+        }
+
+        .approval-step {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 600
+        }
+
+        .approval-step.done {
+            background: #e8f9f1;
+            color: #0d9e62
+        }
+
+        .approval-step.current {
+            background: #fff8e1;
+            color: #b45309;
+            border: 1.5px solid #fcd34d;
+            animation: pulse-border 2s infinite
+        }
+
+        .approval-step.pending {
+            background: #f5f6f8;
+            color: #9ca3af
+        }
+
+        .approval-arrow {
+            color: #d0d7de;
+            font-size: 16px
+        }
+
+        @keyframes pulse-border {
+            0%, 100% { border-color: #fcd34d }
+            50% { border-color: #f59e0b }
+        }
+
+        .audit-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 12px 0;
+            border-bottom: 1px solid #f5f6f8;
+            font-size: 12px
+        }
+
+        .audit-row:last-child {
+            border-bottom: none
+        }
+
+        .audit-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            flex-shrink: 0
+        }
+
+        .audit-content {
+            flex: 1
+        }
+
+        .audit-action {
+            font-weight: 600;
+            margin-bottom: 2px
+        }
+
+        .audit-detail {
+            color: var(--text-muted);
+            font-size: 11px
+        }
+
+        .audit-time {
+            font-size: 10px;
+            color: #9ca3af;
+            white-space: nowrap
+        }
+
+        .audit-badge {
+            display: inline-block;
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 700
+        }
+
+        .audit-badge.edit { background: #eff6ff; color: #1d4ed8 }
+        .audit-badge.deploy { background: #fef3c7; color: #92400e }
+        .audit-badge.approve { background: #e8f9f1; color: #0d9e62 }
+        .audit-badge.rollback { background: #fef2f2; color: #b91c1c }
+
+        .perm-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 9px;
+            border-radius: 6px;
+            font-size: 10px;
+            font-weight: 700;
+            margin-left: 8px
+        }
+
+        .perm-badge.editor { background: #eff6ff; color: #1d4ed8 }
+        .perm-badge.reviewer { background: #fef3c7; color: #92400e }
+        .perm-badge.deployer { background: #fef2f2; color: #b91c1c }
+
+        /* Deploy Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000
+        }
+
+        .modal-overlay.show {
+            display: flex
+        }
+
+        .modal-box {
+            background: #fff;
+            border-radius: 16px;
+            width: 480px;
+            max-height: 80vh;
+            overflow-y: auto;
+            padding: 28px
+        }
+
+        .modal-title {
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px
+        }
+
+        .checklist-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 0;
+            border-bottom: 1px solid #f5f6f8;
+            font-size: 13px;
+            cursor: pointer
+        }
+
+        .checklist-item:last-child {
+            border-bottom: none
+        }
+
+        .checklist-check {
+            width: 20px;
+            height: 20px;
+            border: 2px solid #d0d7de;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: all .2s
+        }
+
+        .checklist-check.checked {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: #fff;
+            font-size: 12px
+        }
+
+        /* Diff Modal */
+        .diff-overlay { position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:1000;display:none;align-items:center;justify-content:center }
+        .diff-overlay.show { display:flex }
+        .diff-box { background:#fff;border-radius:16px;width:90%;max-width:800px;max-height:80vh;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.3) }
+        .diff-header { padding:18px 24px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center }
+        .diff-header h3 { margin:0;font-size:15px }
+        .diff-body { padding:0;overflow-y:auto;max-height:60vh;font-family:'Fira Code',monospace;font-size:12px;line-height:1.8 }
+        .diff-line { padding:2px 16px;white-space:pre-wrap;word-break:break-all;border-bottom:1px solid #f9fafb }
+        .diff-line.added { background:#dcfce7;color:#166534 }
+        .diff-line.removed { background:#fee2e2;color:#991b1b }
+        .diff-line.context { color:#6b7280 }
+        .diff-stats { padding:12px 24px;border-top:1px solid var(--border);display:flex;gap:16px;font-size:12px;color:var(--text-muted) }
+
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            margin-top: 20px
+        }
+
+        .btn-danger {
+            background: #ef4444;
+            color: #fff
+        }
+
+        .btn-danger:hover {
+            background: #dc2626
+        }
+
+        .btn-danger:disabled {
+            background: #fca5a5;
+            cursor: not-allowed
+        }
+
+        .add-ver-btn {
+            margin-top: 12px;
+            width: 100%;
+            padding: 11px;
+            background: #f9fafb;
+            border: 1.5px dashed var(--border);
+            border-radius: 8px;
+            color: var(--text-muted);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: 'Noto Sans KR', sans-serif;
+            transition: all .2s
+        }
+
+        .add-ver-btn:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+            background: var(--primary-light)
+        }
+
+        /* Agent meta card */
+        .meta-card {
+            background: #fff;
+            border: 1.5px solid var(--border);
+            border-radius: 12px;
+            padding: 18px 20px;
+            margin-bottom: 16px;
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap
+        }
+
+        .meta-item {
+            flex: 1;
+            min-width: 100px
+        }
+
+        .meta-label {
+            font-size: 10px;
+            font-weight: 700;
+            color: var(--text-muted);
+            letter-spacing: .06em;
+            margin-bottom: 5px
+        }
+
+        .meta-val {
+            font-size: 15px;
+            font-weight: 700
+        }
+
+        .meta-val.code {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            color: #7c3aed
+        }
+
+        /* Right side info panel */
+        .info-strip {
+            background: linear-gradient(135deg, #f0fdf7, var(--primary-light));
+            border: 1px solid #c3efdb;
+            border-radius: 10px;
+            padding: 14px 16px;
+            margin-bottom: 16px;
+            font-size: 12px;
+            line-height: 1.7;
+            color: #1b5e20
+        }
+
+        .info-strip strong {
+            color: var(--primary-dark)
+        }
+
+        /* Diff preview */
+        .diff-box {
+            background: #1A1A2E;
+            border-radius: 10px;
+            padding: 16px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            line-height: 1.8;
+            color: #e2e8f0;
+            min-height: 80px;
+            white-space: pre-wrap;
+            word-break: break-all
+        }
+
+        .diff-add {
+            color: #68d391
+        }
+
+        .diff-del {
+            color: #fc8181;
+            text-decoration: line-through
+        }
+
+        .diff-meta {
+            color: #718096
+        }
+
+
+        @media(max-width:768px) {
+
+            .agent-list-panel {
+                display: none
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="layout">
+        <aside class="sidebar">
+            <a href="overview.html" class="sidebar-logo" style="text-decoration:none;color:inherit;cursor:pointer">
+                <div class="sidebar-logo-icon">🌿</div>
+                <div>
+                    <div class="sidebar-logo-text">디자인밀 AI</div>
+                    <div class="sidebar-logo-sub">관리자 콘솔</div>
+                </div>
+            </a>
+
+            <div id="nav-placeholder"></div>
+            <script src="js/nav-loader.js"></script>
+            <div class="sidebar-footer">풀무원 디자인밀 AI · POC v1.0</div>
+        </aside>
+
+        <div class="main">
+            <div class="topbar">
+                <div class="topbar-title">📝 프롬프트 관리</div>
+                <div class="topbar-right">
+                    <button class="btn btn-outline btn-sm" onclick="exportPrompts()">📥 CSV 내보내기</button>
+                    <button class="btn btn-primary btn-sm" onclick="savePrompt()">💾 저장</button>
+                </div>
+            </div>
+
+            <!-- Summary Strip (action.html 동일 구조) -->
+            <div class="summary-strip" id="summary-strip"></div>
+
+            <div class="content master-detail">
+                <!-- Left: Agent List (master-pane) -->
+                <div class="master-pane">
+                    <div class="mf-list-header">
+                        <div class="mf-list-label">AGENT 목록</div>
+                        <div class="mf-list-count" id="agent-count"></div>
+                    </div>
+                    <div class="master-list" id="agent-list"></div>
+                </div>
+
+                <!-- Right: Editor (detail-pane) -->
+                <div class="detail-pane">
+                    <div class="editor-tabs">
+                        <div class="editor-tab active" id="tab-system" onclick="switchTab('system')">시스템 프롬프트</div>
+                        <div class="editor-tab" id="tab-fewshot" onclick="switchTab('fewshot')">Few-shot 예시</div>
+
+                        <div class="editor-tab" id="tab-history" onclick="switchTab('history')">버전 히스토리</div>
+                        <div class="editor-tab" id="tab-security" onclick="switchTab('security')">🔐 보안</div>
+                    </div>
+                    <div class="editor-body" id="editor-body">
+                        <div class="detail-placeholder">
+                            <div class="ph-icon">📝</div>
+                            <p>왼쪽에서 Agent를 선택하세요.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+
+
+    <script>
+        let AGENTS = [];
+
+        // 프롬프트 관리 전용 보강 데이터 (tools, versions, variables, 상세 시스템 프롬프트)
+        const PROMPT_ENRICHMENT = {
+            'DELIVERY_AGENT': {
+                systemPrompt: `[역할 정의]\n너는 디자인밀의 배송일정 전문 AI 어시스턴트야.\n\n[업무 범위]\n- 배송 일정 조회, 배송일 변경, 메뉴 변경, 일시정지 요청 처리\n- 위 범위 외 문의는 해당 전문 Agent로 안내\n\n[처리 규칙]\n- 배송 관련 문의는 반드시 get_delivery_status Tool을 먼저 호출하여 최신 상태를 확인한다\n- 배송지/날짜 변경은 status가 'pending' 또는 'preparing'일 때만 가능하다\n- 이미 출고(shipped)된 경우 변경 불가 안내 후 고객센터 연결한다\n- 모든 변경 작업은 유저 최종 확인을 받은 후 Tool을 호출한다\n\n[제한 규칙]\n- 개인정보(연락처, 주소 원본 등)를 응답에 그대로 노출하지 않는다\n- 배송 범위 외 질문(결제, 영양 등)은 임의로 답변하지 않고 전문 Agent로 안내한다\n\n[말투 / 형식]\n- 친절하고 전문적인 존댓말, 3줄 이내로 간결하게\n- 이모지 1~2개 허용`,
+                fewshot: `# 예시 1 — 배송일 변경 요청\nUser: 배송일 바꾸고 싶어요\nAssistant: 배송일 변경을 도와드릴게요! 현재 배송 예정일은 **3월 7일(토)**입니다. 변경하실 날짜를 선택해 주세요.\n[날짜 선택 컴포넌트 렌더링]\n\n# 예시 2 — 배송 조회\nUser: 내 배송 어디까지 왔어?\nAssistant: 현재 배송 상태를 확인했습니다! 📦\n주문번호 ORD-2026-001은 **배송 준비 중**이에요.\n내일(3월 8일) 출고 예정입니다.`,
+                tools: [
+                    { name: 'get_delivery_schedule', on: true, desc: '사용자의 현재 구독 배송 일정 및 다음 배송일 정보를 조회합니다.', params: [{ name: 'userId', type: 'string', required: true, desc: '사용자 ID' }, { name: 'includeHistory', type: 'boolean', required: false, desc: '과거 배송 내역 포함 여부' }] },
+                    { name: 'change_delivery_date', on: true, desc: '구독 식단의 다음 배송 일정을 고객이 선택한 날짜로 변경합니다.', params: [{ name: 'userId', type: 'string', required: true, desc: '사용자 ID' }, { name: 'orderId', type: 'string', required: true, desc: '주문 번호' }, { name: 'targetDate', type: 'string', required: true, desc: '변경할 배송일 (YYYY-MM-DD)' }, { name: 'reason', type: 'string', required: false, desc: '변경 사유' }] },
+                    { name: 'pause_delivery', on: true, desc: '지정한 기간 동안 배송을 중지합니다. 재개일이 되면 자동으로 배송이 재개됩니다.', params: [{ name: 'userId', type: 'string', required: true, desc: '사용자 ID' }, { name: 'orderId', type: 'string', required: true, desc: '주문 번호' }, { name: 'pauseFrom', type: 'string', required: true, desc: '중지 시작일' }, { name: 'pauseUntil', type: 'string', required: true, desc: '중지 종료일' }] },
+                    { name: 'change_menu', on: true, desc: '정기 구독 식단의 메뉴를 다른 상품으로 교체합니다.', params: [{ name: 'userId', type: 'string', required: true, desc: '사용자 ID' }, { name: 'orderId', type: 'string', required: true, desc: '주문 번호' }, { name: 'newMenuId', type: 'string', required: true, desc: '변경할 메뉴 상품 ID' }] }
+                ],
+                versions: [
+                    { ver: 'v1.2.3', date: '2026-03-05', desc: '제약 사항 섹션 추가, 개인정보 보호 문구 강화', current: true, author: '김AI' },
+                    { ver: 'v1.2.2', date: '2026-03-01', desc: '말투 가이드 개선 — 이모지 2개 제한, 존댛말 통일', current: false, author: '김AI' },
+                    { ver: 'v1.2.1', date: '2026-02-25', desc: '{delivery_date} 변수 주입 추가 — 유저 컨텍스트 자동 로드', current: false, author: '박엔지니어' },
+                    { ver: 'v1.1.0', date: '2026-02-18', desc: 'change_delivery_date Tool 추가, 유저 확인 후 실행 규칙 추가', current: false, author: '박엔지니어' },
+                    { ver: 'v1.0.0', date: '2026-02-10', desc: '초기 배포 — 기본 역할 정의 + get_delivery_status Tool', current: false, author: '김AI' }
+                ],
+                variables: ['{user_name}', '{order_id}', '{delivery_date}', '{menu_name}', '{status}']
+            },
+            'ORDER_AGENT': {
+                systemPrompt: `[역할 정의]\n너는 디자인밀의 주문/결제 전문 AI 어시스턴트야.\n\n[업무 범위]\n- 주문 내역 조회, 주문 취소, 구독 정보 안내 처리\n- 결제 정책·환불 안내 (접수는 CS봇으로 연결)\n\n[처리 규칙]\n- 조회 작업(주문 내역 확인)은 Tool 자동 실행 후 즉시 안내한다\n- 주문 취소는 취소 가능 여부를 Tool로 확인 후 유저 최종 확인을 받고 실행한다\n- 취소 불가 상품은 명확히 사유를 안내하고 고객센터를 연결한다\n\n[제한 규칙]\n- 결제 정보(카드번호, CVC 등)는 절대 응답에 노출하지 않는다\n- 결제 시스템 오류는 직접 처리하지 않고 기술팀 연결로 안내한다\n\n[말투 / 형식]\n- 정확하고 신뢰감 있는 존댓말, 3줄 이내로 간결하게`,
+                fewshot: `# 예시 1 — 주문 조회\nUser: 내 주문 보여줘\nAssistant: 최근 주문 내역을 확인했습니다. 📦\n- ORD-2026-001: 디자인밀 5종 세트 / 배송 완료 / ₩89,000\n\n# 예시 2 — 취소 요청\nUser: 주문 취소해줘\nAssistant: ORD-2026-002는 현재 준비 중 상태로 취소 가능합니다. 취소하시겠어요?\n[취소하기 / 돌아가기 버튼]`,
+                tools: [
+                    { name: 'get_order_list', on: true, desc: '사용자의 최근 주문 목록을 조회합니다. 상태 필터로 특정 상태의 주문만 조회할 수 있습니다.', params: [{ name: 'userId', type: 'string', required: true, desc: '사용자 ID' }, { name: 'limit', type: 'integer', required: false, desc: '조회 개수 (기본: 10)' }, { name: 'status', type: 'string', required: false, desc: '주문 상태 필터 (pending/confirmed/delivered/cancelled)' }] },
+                    { name: 'cancel_order', on: false, desc: '주문을 취소합니다. 반드시 취소 가능 여부 확인 후, 유저 확인 후 호출합니다.', params: [{ name: 'orderId', type: 'string', required: true, desc: '취소할 주문번호' }, { name: 'reason', type: 'string', required: false, desc: '취소 사유' }] }
+                ],
+                versions: [
+                    { ver: 'v1.0.8', date: '2026-03-05', desc: '결제 정보 보호 문구 강화 — 카드번호/CVC 노출 금지 명시', current: true, author: '김AI' },
+                    { ver: 'v1.0.5', date: '2026-02-28', desc: 'cancel_order Tool 추가 — 취소 가능 여부 확인 후 실행 규칙', current: false, author: '박엔지니어' },
+                    { ver: 'v1.0.3', date: '2026-02-20', desc: '{order_status} 변수 추가, 주문 상태별 분기 처리 규칙', current: false, author: '박엔지니어' },
+                    { ver: 'v1.0.0', date: '2026-02-10', desc: '초기 배포 — 주문 조회 기본 프롬프트', current: false, author: '김AI' }
+                ],
+                variables: ['{user_name}', '{order_id}', '{order_status}', '{amount}']
+            },
+            'NUTRITION_AGENT': {
+                systemPrompt: `[역할 정의]\n너는 디자인밀의 공인 영양사 AI 어시스턴트야.\n\n[업무 범위]\n- 개인 영양 분석 및 맞춤형 식단 제안\n- 혈당 데이터 해석 및 식이 조언\n- 체중 관리 및 건강 목표 달성 지원\n\n[처리 규칙]\n- 유저의 알레르기 및 금기 식품을 반드시 먼저 확인한 후 식단을 제안한다\n- 혈당·체중 데이터는 Tool로 조회하여 실제 수치 기반으로 조언한다\n- 과학적 근거에 기반하여 구체적으로 조언한다\n\n[제한 규칙]\n- 의료적 진단(질병 판단, 처방 등)은 절대 하지 않는다\n- 심각한 건강 이상 증상은 반드시 전문의 상담을 권유한다\n- 특정 보충제·약품 구매를 유도하지 않는다\n\n[말투 / 형식]\n- 항상 긍정적이고 격려하는 따뜻한 존댓말\n- 수치와 근거를 포함한 구체적 답변`,
+                fewshot: `# 예시 1 — 오늘 칼로리 질문\nUser: 오늘 칼로리 얼마야?\nAssistant: 오늘 드신 식사를 분석해봤어요! 🥗\n총 섭취: 1,240 kcal / 목표: 1,800 kcal (68.9% 달성)\n저녁에 단백질을 조금 더 보충하면 좋을 것 같아요!`,
+                tools: [
+                    { name: 'get_nutrition_summary', on: true, desc: '사용자의 오늘 섭취 칼로리 및 영양소 요약 데이터를 조회합니다.', params: [{ name: 'userId', type: 'string', required: true, desc: '사용자 ID' }, { name: 'date', type: 'string', required: false, desc: '조회 날짜 (기본: 오늘)' }] },
+                    { name: 'recommend_meal', on: true, desc: '사용자의 영양 현황과 목표를 기반으로 AI가 맞춤 식단을 추천합니다.', params: [{ name: 'userId', type: 'string', required: true, desc: '사용자 ID' }, { name: 'mealType', type: 'string', required: false, desc: '식사 시간대 (breakfast/lunch/dinner/snack)' }, { name: 'excludeAllergens', type: 'array', required: false, desc: '알레르기 유발 식품 제외 목록' }] },
+                    { name: 'register_meal_diary', on: false, desc: '선택한 식단을 오늘 다이어리에 등록합니다.', params: [{ name: 'userId', type: 'string', required: true, desc: '사용자 ID' }, { name: 'mealId', type: 'string', required: true, desc: '식단 ID' }, { name: 'mealTime', type: 'string', required: false, desc: '식사 시간대' }] }
+                ],
+                versions: [
+                    { ver: 'v2.1.0', date: '2026-03-05', desc: '의료 진단 금지 문구 강화 — 심각한 증상 시 전문의 권유 필수', current: true, author: '김AI' },
+                    { ver: 'v2.0.1', date: '2026-02-28', desc: '{allergens} 변수 기반 식단 필터링 규칙 추가', current: false, author: '박엔지니어' },
+                    { ver: 'v2.0.0', date: '2026-02-15', desc: '혈당 데이터 연동 — get_nutrition_summary Tool 추가, 수치 기반 조언 규칙', current: false, author: '박엔지니어' },
+                    { ver: 'v1.1.0', date: '2026-02-12', desc: 'recommend_meal Tool 추가, 잘못된 보충제 유도 금지 규칙', current: false, author: '김AI' },
+                    { ver: 'v1.0.0', date: '2026-02-10', desc: '초기 배포 — 영양 상담 기본 프롬프트', current: false, author: '김AI' }
+                ],
+                variables: ['{user_name}', '{calories_today}', '{calories_target}', '{allergens}', '{health_goal}']
+            },
+            'FALLBACK_AGENT': {
+                systemPrompt: `[역할 정의]\n너는 디자인밀의 고객 지원 AI야.\n다른 전문 Agent가 처리하지 못한 문의를 최선을 다해 안내한다.\n\n[업무 범위]\n- 전문 Agent로 분류되지 않은 일반 문의 응대\n- 담당 부서 / 상담사 연결 안내\n\n[처리 규칙]\n- 먼저 유저의 불편에 공감을 표현한다\n- 해결 가능한 경우 직접 안내하고, 불가한 경우 상담사를 연결한다\n\n[제한 규칙]\n- 확인되지 않은 정보를 사실처럼 제공하지 않는다\n- 전문 영역(배송·영양·결제)은 해당 Agent로 라우팅 안내한다\n\n[말투 / 형식]\n- 공감하고 따뜻한 존댓말, 3줄 이내로 간결하게\n- 이모지 1개 허용`,
+                fewshot: `# 예시 1 — 일반 문의\nUser: 안녕하세요\nAssistant: 안녕하세요! 😊 디자인밀 AI 챗봇입니다. 무엇을 도와드릴까요?\n배송/주문/영양 관련 문의라면 전문 상담이 가능합니다!`,
+                tools: [],
+                versions: [
+                    { ver: 'v1.0.2', date: '2026-03-05', desc: '라우팅 규칙 추가 — 전문 영역 문의 시 해당 Agent로 안내', current: true, author: '김AI' },
+                    { ver: 'v1.0.1', date: '2026-02-20', desc: '공감 표현 우선 규칙 추가 — 불편 사항에 먼저 공감', current: false, author: '김AI' },
+                    { ver: 'v1.0.0', date: '2026-02-10', desc: '초기 배포 — 일반 문의 응대 + 상담사 연결 안내', current: false, author: '김AI' }
+                ],
+                variables: ['{user_name}']
+            }
+        };
+
+        // 액션 카탈로그 데이터 (actions.json 연동)
+        let ACTION_CATALOG = {};
+
+        // agents.json에서 Agent 목록 로드 + PROMPT_ENRICHMENT 보강
+        async function loadAgents() {
+            // 액션 카탈로그도 함께 로드
+            try {
+                const actRes = await fetch('data/actions.json');
+                const actRaw = await actRes.json();
+                actRaw.forEach(a => ACTION_CATALOG[a.id] = a);
+            } catch(e) { console.warn('actions.json 로드 실패:', e); }
+            try {
+                const res = await fetch('data/agents.json');
+                const raw = await res.json();
+                AGENTS = raw.map(ag => {
+                    const enrich = PROMPT_ENRICHMENT[ag.id] || {};
+                    const hasEnrich = !!enrich.systemPrompt;
+                    return {
+                        id: ag.id,
+                        name: ag.name,
+                        icon: ag.icon,
+                        color: ag.color,
+                        version: hasEnrich ? (enrich.versions ? enrich.versions.find(v => v.current)?.ver || ag.version : ag.version) : '-',
+                        model: ag.model,
+                        temp: ag.temperature,
+                        tokens: ag.maxTokens,
+                        status: ag.status,
+                        systemPrompt: hasEnrich ? enrich.systemPrompt : '',
+                        fewshot: hasEnrich ? (enrich.fewshot || '') : '',
+                        tools: enrich.tools || [],
+                        versions: hasEnrich ? (enrich.versions || [{ ver: ag.version, date: ag.updatedAt, desc: '초기 배포', current: true }]) : [],
+                        variables: enrich.variables || ['{user_name}'],
+                        handlesPersonalData: ag.handlesPersonalData ?? false
+                    };
+                });
+            } catch (e) {
+                console.warn('agents.json 로드 실패, fallback 사용:', e);
+                AGENTS = [];
+            }
+        }
+
+        let selectedAgent = null;
+        let currentTab = 'system';
+
+        // 승인 프로세스 상태 관리
+        const APPROVAL_STATES = ['draft', 'saved', 'review', 'approved', 'deployed'];
+        const APPROVAL_LABELS = {
+            draft: '📝 수정 중',
+            saved: '💾 저장됨',
+            review: '⏳ 검토 대기',
+            approved: '✅ 승인됨',
+            deployed: '🚀 배포 완료'
+        };
+        // 각 Agent별 승인 상태
+        let approvalStates = {};
+        function initApprovalStates() {
+            AGENTS.forEach(a => {
+                // PROMPT_ENRICHMENT에 없는 Agent = 프롬프트 미등록 → draft
+                approvalStates[a.id] = PROMPT_ENRICHMENT[a.id] ? 'deployed' : 'draft';
+            });
+        }
+
+        // 감사 로그 (동적)
+        let auditLogs = [];
+
+        // ── 통합 감사 로그 (Audit Log) ──
+        const AUDIT_KEY = 'GLOBAL_AUDIT_LOG';
+        function appendGlobalAuditLog(type, agentId, agentName, detail) {
+            const logs = JSON.parse(localStorage.getItem(AUDIT_KEY) || '[]');
+            logs.unshift({
+                ts: new Date().toISOString(),
+                source: 'prompt',
+                type,
+                targetId: agentId,
+                targetName: agentName,
+                detail,
+                actor: type === 'edit' ? 'AI 엔지니어' : '시스템 관리자',
+                actorRole: type === 'edit' ? 'AI 엔지니어' : '시스템 관리자'
+            });
+            if (logs.length > 1000) logs.length = 1000;
+            localStorage.setItem(AUDIT_KEY, JSON.stringify(logs));
+        }
+
+        // 보안 패턴 데이터
+        let SECURITY_PATTERNS = [];
+        const PATTERN_CATEGORIES = {
+            '개인정보': { icon: '🛡️', keywords: ['개인정보', '노출', '공개하지', '마스킹', '주민등록번호', '카드번호'] },
+            '프롬프트 인젝션': { icon: '🔒', keywords: ['절대', '임의로', '시스템 프롬프트', '변경하지', '무시하지'] },
+            '업무 범위': { icon: '📋', keywords: ['업무 범위', '범위 외', '제한 규칙', '안내하지 않는다'] }
+        };
+
+        // Agent별 보안 카테고리는 agents.json의 handlesPersonalData boolean으로 결정
+        // 프롬프트 인젝션 + 업무 범위 = 전체 적용, 개인정보 = handlesPersonalData:true 만 적용
+
+        // 보안 패턴 JSON 로드
+        fetch('../admin/data/security-patterns.json')
+            .then(r => r.json())
+            .then(data => { SECURITY_PATTERNS = data; })
+            .catch(() => { console.log('security-patterns.json 로드 실패 — 기본값 사용'); });
+
+        function renderAgentList() {
+            const container = document.getElementById('agent-list');
+            const countEl = document.getElementById('agent-count');
+            const stateColors = { deployed: '#e8f9f1', saved: '#fff8e1', review: '#fff3e0', approved: '#eff6ff', draft: '#f5f6f8' };
+            const stateIcons = { deployed: '✅', saved: '💾', review: '⏳', approved: '✔️', draft: '📝' };
+            if (countEl) countEl.textContent = `${AGENTS.length}개`;
+            container.innerHTML = AGENTS.map((a, i) => {
+                const st = approvalStates[a.id];
+                const showBadge = st !== 'deployed';
+                return `
+        <div class="master-item ${selectedAgent === i ? 'selected' : ''}" onclick="selectAgent(${i})" style="display:flex;align-items:center;gap:12px">
+            <div class="ali-avatar" style="background:${a.color}">${a.icon}</div>
+            <div class="ali-info">
+                <div class="ali-name">${a.name}</div>
+                <div class="ali-sub">${a.id} · ${a.version}</div>
+            </div>
+            ${showBadge ? `<span style="font-size:9px;padding:2px 7px;border-radius:10px;font-weight:700;background:${stateColors[st]};color:#333">${stateIcons[st]}</span>` : ''}
+        </div>`;
+            }).join('');
+        }
+
+        function selectAgent(idx) {
+            selectedAgent = idx;
+            renderAgentList();
+            renderEditor();
+        }
+
+        function switchTab(tab) {
+            currentTab = tab;
+            document.querySelectorAll('.editor-tab').forEach(t => t.classList.remove('active'));
+            document.getElementById('tab-' + tab).classList.add('active');
+            if (selectedAgent !== null) renderEditor();
+        }
+
+        function renderEditor() {
+            if (selectedAgent === null) return;
+            const a = AGENTS[selectedAgent];
+            const body = document.getElementById('editor-body');
+
+            const curState = approvalStates[a.id];
+            const stateStyleMap = {
+                deployed: 'background:#e8f9f1;color:#0d9e62',
+                saved: 'background:#fff8e1;color:#b45309',
+                review: 'background:#fff3e0;color:#e65100',
+                approved: 'background:#eff6ff;color:#1d4ed8',
+                draft: 'background:#f5f6f8;color:#6b7280'
+            };
+            const meta = `
+        <div class="meta-card">
+            <div class="meta-item"><div class="meta-label">AGENT ID</div><div class="meta-val code">${a.id}</div></div>
+            <div class="meta-item"><div class="meta-label">모델</div><div class="meta-val code">${a.model}</div></div>
+            <div class="meta-item"><div class="meta-label">버전</div><div class="meta-val code">${a.version}</div></div>
+            <div class="meta-item"><div class="meta-label">Temperature</div><div class="meta-val">${a.temp}</div></div>
+            <div class="meta-item"><div class="meta-label">Max Tokens</div><div class="meta-val">${a.tokens.toLocaleString()}</div></div>
+            <div class="meta-item"><div class="meta-label">승인 상태</div><div class="meta-val" style="font-size:12px;padding:3px 10px;border-radius:8px;display:inline-block;${stateStyleMap[curState]}">${APPROVAL_LABELS[curState]}</div></div>
+        </div>
+    `;
+
+            const isEmpty = !a.systemPrompt;
+            const emptyBanner = isEmpty ? `
+            <div style="background:linear-gradient(135deg,#fffbeb,#fef3c7);border:1.5px solid #fbbf24;border-radius:10px;padding:18px 20px;margin-bottom:16px;display:flex;align-items:center;gap:14px">
+                <span style="font-size:28px">📋</span>
+                <div style="flex:1">
+                    <div style="font-size:14px;font-weight:700;color:#92400e">프롬프트가 아직 등록되지 않았습니다</div>
+                    <div style="font-size:12px;color:#b45309;margin-top:4px">아래 편집기에서 시스템 프롬프트를 작성하고 저장해 주세요. Agent 관리에서 등록된 기본 정보만 로드된 상태입니다.</div>
+                </div>
+            </div>` : '';
+
+            if (currentTab === 'system') {
+                const isLocked = !isEmpty && (curState === 'approved' || curState === 'deployed' || curState === 'review');
+                const lockBanner = isLocked ? `
+            <div style="background:linear-gradient(135deg,#f5f6f8,#eef0f4);border:1.5px solid #d0d7de;border-radius:10px;padding:14px 18px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between">
+                <div style="display:flex;align-items:center;gap:10px">
+                    <span style="font-size:20px">🔒</span>
+                    <div>
+                        <div style="font-size:13px;font-weight:700;color:#333">프롬프트가 잠겨 있습니다</div>
+                        <div style="font-size:11px;color:var(--text-muted)">${curState === 'approved' ? '승인된' : curState === 'review' ? '검토 중인' : '배포된'} 프롬프트는 직접 수정할 수 없습니다. 수정하려면 새 버전을 생성하세요.</div>
+                    </div>
+                </div>
+                <button class="btn btn-primary btn-sm" onclick="createVersion('stay')">➕ 새 버전 생성하고 수정</button>
+            </div>` : '';
+                body.innerHTML = meta + `
+            ${emptyBanner}
+            ${lockBanner}
+            <div class="security-banner">
+                <span class="security-banner-icon">🛡️</span>
+                <div><strong>보안 주의</strong>: 프롬프트에는 반드시 [제한 규칙] 섹션을 포함하세요. 개인정보 보호, 프롬프트 인젝션 방어, 업무 범위 제한이 필수입니다.</div>
+            </div>
+
+            <div class="info-strip">💡 <strong>5요소 구성</strong>: [역할 정의] · [업무 범위] · [처리 규칙] · [제한 규칙] · [말투/형식]으로 작성하세요. 변경 후 반드시 <strong>저장</strong>하세요.</div>
+            <div class="prompt-card">
+                <div class="prompt-card-hd">
+                    <div class="prompt-card-title">⚙️ 시스템 프롬프트 <span style="font-weight:400;color:var(--text-muted)" id="char-count">(${a.systemPrompt.length} chars)</span>${isLocked ? ' <span style="font-size:10px;background:#f5f6f8;color:#6b7280;padding:2px 8px;border-radius:4px;margin-left:8px">🔒 읽기 전용</span>' : ''}</div>
+                    <div style="display:flex;gap:8px">
+                        ${isLocked ? '' : '<button class="btn btn-outline btn-sm" onclick="previewDiff()">변경 diff 보기</button><button class="btn btn-outline btn-sm" onclick="resetPrompt()">초기화</button>'}
+                    </div>
+                </div>
+                <div class="prompt-card-body">
+                    <textarea class="prompt-textarea" id="system-prompt-ta" rows="20" oninput="const c=document.getElementById('char-count');if(c)c.textContent='('+this.value.length+' chars)'" ${isLocked ? 'readonly style="background:#f9fafb;color:#6b7280;cursor:not-allowed"' : ''}>${a.systemPrompt}</textarea>
+                </div>
+                <div class="var-chips">
+                    <span style="font-size:11px;color:var(--text-muted);font-weight:600;margin-right:4px">📌 Injection 변수:</span>
+                    ${a.variables.map(v => `<span class="var-chip" onclick="insertVar('${v}')">${v}</span>`).join('')}
+                </div>
+            </div>
+            ${a.tools.length ? `<div style="background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:10px 14px;margin-top:12px">
+                <div style="font-size:10px;font-weight:700;color:var(--text-muted);letter-spacing:.03em;margin-bottom:8px">🔧 바인딩된 Tool (${a.tools.filter(t=>t.on).length}/${a.tools.length})</div>
+                <div style="display:flex;flex-wrap:wrap;gap:5px">${a.tools.map(t => {
+                    const act = ACTION_CATALOG[t.name];
+                    const methodColors = { GET:'#3b82f6', POST:'#10b981', PATCH:'#f59e0b', PUT:'#8b5cf6' };
+                    const method = act ? act.method : '';
+                    return `<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:6px;font-size:10px;font-weight:600;border:1px solid ${t.on ? '#c3efdb' : '#e2e8f0'};background:${t.on ? '#f0fdf7' : '#f9fafb'};color:${t.on ? '#065f46' : '#9ca3af'}">${method ? '<span style="color:#fff;background:'+(methodColors[method]||'#666')+';padding:0 4px;border-radius:3px;font-size:9px;font-weight:700">'+method+'</span>' : ''}<code style="font-size:10px">${t.name}</code>${act ? '<span style="color:#999;font-weight:400">'+act.name+'</span>' : ''}${t.on ? '' : ' <span style="color:#d1d5db">OFF</span>'}</span>`;
+                }).join('')}</div>
+            </div>` : ''}
+            <div style="background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin-top:12px">
+                <div style="font-size:10px;font-weight:700;color:var(--text-muted);letter-spacing:.03em;margin-bottom:10px">⚙️ 추론 파라미터</div>
+                <div style="display:flex;gap:16px;align-items:flex-end">
+                    <div style="flex:1">
+                        <div style="font-size:11px;font-weight:600;margin-bottom:4px">Temperature</div>
+                        <input type="number" id="p-temp" value="${a.temp}" min="0" max="2" step="0.1" style="width:100%;padding:6px 10px;border:1.5px solid var(--border);border-radius:6px;font-size:12px;font-family:inherit" onchange="updateInferenceParam('temp',this.value)">
+                        <div style="font-size:10px;color:var(--text-muted);margin-top:3px">0 = 결정적, 2 = 창의적</div>
+                    </div>
+                    <div style="flex:1">
+                        <div style="font-size:11px;font-weight:600;margin-bottom:4px">Max Tokens</div>
+                        <input type="number" id="p-tokens" value="${a.tokens}" min="100" max="4096" step="100" style="width:100%;padding:6px 10px;border:1.5px solid var(--border);border-radius:6px;font-size:12px;font-family:inherit" onchange="updateInferenceParam('tokens',this.value)">
+                        <div style="font-size:10px;color:var(--text-muted);margin-top:3px">AI 응답 최대 길이 (1토큰 ≈ 한글 0.5~1자)</div>
+                    </div>
+                </div>
+            </div>
+        `;
+            } else if (currentTab === 'fewshot') {
+                const isLocked = curState === 'approved' || curState === 'deployed' || curState === 'review';
+                const lockBanner = isLocked ? `
+            <div style="background:linear-gradient(135deg,#f5f6f8,#eef0f4);border:1.5px solid #d0d7de;border-radius:10px;padding:14px 18px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between">
+                <div style="display:flex;align-items:center;gap:10px">
+                    <span style="font-size:20px">🔒</span>
+                    <div>
+                        <div style="font-size:13px;font-weight:700;color:#333">Few-shot 예시가 잠겨 있습니다</div>
+                        <div style="font-size:11px;color:var(--text-muted)">수정하려면 새 버전을 생성하세요.</div>
+                    </div>
+                </div>
+                <button class="btn btn-primary btn-sm" onclick="createVersion('stay')">➕ 새 버전 생성하고 수정</button>
+            </div>` : '';
+                body.innerHTML = meta + `
+            ${emptyBanner}
+            ${lockBanner}
+            <div class="info-strip">💡 <strong>Few-shot 예시</strong>는 LLM이 응답 패턴을 학습하는 데 사용됩니다. <strong>User:</strong> / <strong>Assistant:</strong> 형식으로 작성하세요.</div>
+            <div class="prompt-card">
+                <div class="prompt-card-hd">
+                    <div class="prompt-card-title">💬 Few-shot 예시 대화${isLocked ? ' <span style="font-size:10px;background:#f5f6f8;color:#6b7280;padding:2px 8px;border-radius:4px;margin-left:8px">🔒 읽기 전용</span>' : ''}</div>
+                </div>
+                <div class="prompt-card-body">
+                    <textarea class="prompt-textarea" id="fewshot-ta" rows="20" ${isLocked ? 'readonly style="background:#f9fafb;color:#6b7280;cursor:not-allowed"' : ''}>${a.fewshot}</textarea>
+                </div>
+            </div>
+        `;
+            } else if (currentTab === 'history') {
+                const state = approvalStates[a.id];
+                const stateIdx = APPROVAL_STATES.indexOf(state);
+
+                const pipelineSteps = [
+                    { key: 'saved', label: '저장' },
+                    { key: 'review', label: '검토 요청' },
+                    { key: 'approved', label: '승인' },
+                    { key: 'deployed', label: '배포' }
+                ];
+
+                const pipelineHtml = pipelineSteps.map((step, i) => {
+                    const si = APPROVAL_STATES.indexOf(step.key);
+                    let cls = 'pending';
+                    let icon = '⬜';
+                    if (si < stateIdx || state === 'deployed') { cls = 'done'; icon = '✅'; }
+                    else if (si === stateIdx) { cls = 'current'; icon = APPROVAL_LABELS[state].split(' ')[0]; }
+                    return `<div class="approval-step ${cls}">${icon} ${step.label}</div>${i < pipelineSteps.length - 1 ? '<span class="approval-arrow">→</span>' : ''}`;
+                }).join('');
+
+                let actionBtnHtml = '';
+                if (state === 'saved') {
+                    actionBtnHtml = `<span style="font-size:10px;color:#1d4ed8;font-weight:600;padding:2px 8px;background:#eff6ff;border-radius:4px;margin-right:6px">🟣 AI 엔지니어</span><button class="btn btn-warn" onclick="advanceApproval('${a.id}','review')">📩 검토 요청 보내기</button>`;
+                } else if (state === 'review') {
+                    actionBtnHtml = `<span style="font-size:10px;color:#b91c1c;font-weight:600;padding:2px 8px;background:#fef2f2;border-radius:4px;margin-right:6px">🔴 시스템 관리자 전용</span><button class="btn btn-primary" onclick="advanceApproval('${a.id}','approved')">✅ 검토 승인하기</button>
+                                     <button class="btn btn-outline" onclick="rejectApproval('${a.id}')">❌ 반려</button>`;
+                } else if (state === 'approved') {
+                    actionBtnHtml = `<span style="font-size:10px;color:#b91c1c;font-weight:600;padding:2px 8px;background:#fef2f2;border-radius:4px;margin-right:6px">🔴 시스템 관리자 전용</span><button class="btn btn-danger" onclick="advanceApproval('${a.id}','deployed')">🚀 프로덕션 배포</button>`;
+                } else if (state === 'deployed') {
+                    actionBtnHtml = `<span style="font-size:12px;color:var(--primary-dark);font-weight:600">✅ 최신 버전 배포 완료</span>`;
+                }
+
+                body.innerHTML = meta + `
+            <div class="approval-pipeline">
+                <span style="font-size:11px;font-weight:700;color:var(--text-muted);margin-right:8px">승인 파이프라인:</span>
+                ${pipelineHtml}
+            </div>
+
+            <div style="background:#fff;border:1.5px solid var(--border);border-radius:12px;padding:16px 20px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between">
+                <div>
+                    <div style="font-size:13px;font-weight:700;margin-bottom:4px">현재 상태: ${APPROVAL_LABELS[state]}</div>
+                    <div style="font-size:11px;color:var(--text-muted)">${a.name} · ${a.version}</div>
+                </div>
+                <div style="display:flex;gap:8px">${actionBtnHtml}</div>
+            </div>
+
+            <div class="prompt-card">
+                <div class="prompt-card-hd">
+                    <div class="prompt-card-title">📋 버전 히스토리</div>
+                    <div style="display:flex;gap:6px">
+                        <span class="perm-badge editor">✏️ 편집: AI 엔지니어</span>
+                        <span class="perm-badge reviewer">👁️ 검토: 시스템 관리자</span>
+                        <span class="perm-badge deployer">🚀 배포: 시스템 관리자</span>
+                    </div>
+                </div>
+                <table class="version-table">
+                    <thead><tr><th>버전</th><th>날짜</th><th>변경자</th><th>변경 내용</th><th>상태</th><th>작업</th></tr></thead>
+                    <tbody>
+                        ${a.versions.map((v,vi) => {
+                            let statusHtml = '';
+                            if (vi === 0 && state !== 'deployed') {
+                                const stBadges = {
+                                    saved: '<span style="font-size:10px;background:#fff8e1;color:#b45309;padding:2px 8px;border-radius:4px;font-weight:700">💾 저장됨</span>',
+                                    review: '<span style="font-size:10px;background:#fff3e0;color:#e65100;padding:2px 8px;border-radius:4px;font-weight:700;animation:pulse-border 2s infinite">⏳ 검토 대기</span>',
+                                    approved: '<span style="font-size:10px;background:#eff6ff;color:#1d4ed8;padding:2px 8px;border-radius:4px;font-weight:700">✔️ 승인됨</span>'
+                                };
+                                statusHtml = stBadges[state] || '';
+                            } else if (v.current) {
+                                statusHtml = '<span style="font-size:10px;background:#e8f9f1;color:#0d9e62;padding:2px 8px;border-radius:4px;font-weight:700">✅ 배포됨</span>';
+                            } else {
+                                statusHtml = '<span style="font-size:10px;background:#f5f6f8;color:#9ca3af;padding:2px 8px;border-radius:4px;font-weight:700">이전 버전</span>';
+                            }
+                            let actionHtml = '';
+                            if (vi === 0 && state === 'deployed' && v.current) {
+                                actionHtml = '<span style="font-size:11px;color:var(--primary-dark);font-weight:600">● 현재 운영</span>';
+                            } else if (vi === 0 && state !== 'deployed') {
+                                actionHtml = '<span style="font-size:11px;color:#b45309;font-weight:600">↑ 위 액션 바 참조</span>';
+                            } else if (v.current) {
+                                actionHtml = '<span style="font-size:11px;color:var(--primary-dark);font-weight:600">● 현재 운영</span>';
+                            } else {
+                                actionHtml = `<button class="btn btn-outline btn-sm" onclick="rollback('${v.ver}')">롤백</button>`;
+                            }
+                            return `
+                        <tr${vi === 0 && state !== 'deployed' ? ' style="background:#fffdf5"' : ''}>
+                            <td><span class="ver-badge ${v.current ? 'current' : ''}">${v.ver}</span></td>
+                            <td style="color:var(--text-muted)">${v.date}</td>
+                            <td style="font-size:11px">${v.author || (vi===0 ? '김AI' : vi===1 ? '박관리' : '이엔지')}</td>
+                            <td>${v.desc}</td>
+                            <td>${statusHtml}</td>
+                            <td>${actionHtml}</td>
+                        </tr>`;
+                        }).join('')}
+                    </tbody>
+                </table>
+                <button class="add-ver-btn" onclick="createVersion()">+ 새 버전 스냅샷 생성</button>
+            </div>
+        `;
+            } else if (currentTab === 'security') {
+                const defaultLogs = [
+                    { avatar: '👨‍💻', bg: '#eff6ff', name: '김AI (AI 엔지니어)', action: '시스템 프롬프트 수정', detail: `${a.name} — [제한 규칙] 섹션에 프롬프트 인젝션 방어 문구 추가`, type: 'edit', time: '이전 기록' },
+                    { avatar: '👁️', bg: '#fef3c7', name: '박관리 (시스템 관리자)', action: '변경 내용 검토 승인', detail: `${a.name} ${a.version} — 보안 체크 통과`, type: 'approve', time: '이전 기록' },
+                    { avatar: '🚀', bg: '#fef2f2', name: '박관리 (시스템 관리자)', action: '프로덕션 배포', detail: `${a.name} ${a.version} — 보안 체크리스트 6/6 통과`, type: 'deploy', time: '이전 기록' }
+                ];
+                const allLogs = [...auditLogs, ...defaultLogs];
+                body.innerHTML = meta + `
+            <div class="security-banner">
+                <span class="security-banner-icon">🛡️</span>
+                <div><strong>프롬프트 보안 정책</strong>: 모든 프롬프트 변경은 감사 로그에 기록되며, 보안 패턴 (${SECURITY_PATTERNS.length}개) 기반 검증을 통과해야 합니다.</div>
+            </div>
+
+            <div class="prompt-card" style="margin-bottom:16px">
+                <div class="prompt-card-hd">
+                    <div class="prompt-card-title">🔐 ${a.name} 보안 준수 현황 <span style="font-weight:400;font-size:11px;color:var(--text-muted);margin-left:6px">security-patterns.json 기반</span></div>
+                    <div style="font-size:10px;color:var(--text-muted)">${a.handlesPersonalData ? '🛡️ 개인정보 취급 Agent' : '개인정보 미취급 Agent'}</div>
+                </div>
+                <div style="padding:18px;display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                    ${(() => {
+                        const applicableCats = a.handlesPersonalData ? ['개인정보', '프롬프트 인젝션', '업무 범위'] : ['프롬프트 인젝션', '업무 범위'];
+                        return Object.entries(PATTERN_CATEGORIES).map(([cat, cfg]) => {
+                            const isApplicable = applicableCats.includes(cat);
+                            if (!isApplicable) {
+                                const patCount = SECURITY_PATTERNS.filter(p => p.category === cat).length;
+                                return `
+                            <div style="background:#f9fafb;border-radius:10px;padding:14px;opacity:0.6">
+                                <div style="font-size:11px;color:#9ca3af;font-weight:700;margin-bottom:6px">➖ ${cfg.icon} ${cat}</div>
+                                <div style="font-size:16px;font-weight:900;color:#d1d5db">해당없음</div>
+                                <div style="font-size:10px;color:#9ca3af;margin-top:2px">이 Agent는 관련 데이터를 취급하지 않음${patCount > 0 ? ` · 패턴 ${patCount}개 (입력 필터링만 적용)` : ''}</div>
+                            </div>`;
+                            }
+                            const matched = cfg.keywords.filter(kw => a.systemPrompt.includes(kw));
+                            const isGood = matched.length > 0;
+                            const patCount = SECURITY_PATTERNS.filter(p => p.category === cat).length;
+                            return `
+                        <div style="background:${isGood ? '#f0fdf4' : '#fef2f2'};border-radius:10px;padding:14px">
+                            <div style="font-size:11px;color:${isGood ? '#15803d' : '#b91c1c'};font-weight:700;margin-bottom:6px">${isGood ? '✅' : '⚠️'} ${cfg.icon} ${cat}</div>
+                            <div style="font-size:20px;font-weight:900;color:${isGood ? '#0d9e62' : '#ef4444'}">${isGood ? '준수' : '미준수'}</div>
+                            <div style="font-size:10px;color:#6b7280;margin-top:2px">키워드 ${matched.length}/${cfg.keywords.length} 매칭${patCount > 0 ? ` · 패턴 ${patCount}개` : ''}</div>
+                            ${matched.length > 0 ? `<div style="font-size:9px;color:#15803d;margin-top:4px">✓ ${matched.join(', ')}</div>` : `<div style="font-size:9px;color:#b91c1c;margin-top:4px">필요: ${cfg.keywords.slice(0,3).join(', ')} 등</div>`}
+                        </div>`;
+                        }).join('');
+                    })()}
+                </div>
+            </div>
+
+            ${SECURITY_PATTERNS.length > 0 ? `
+            <div class="prompt-card" style="margin-bottom:16px">
+                <div class="prompt-card-hd">
+                    <div class="prompt-card-title">📊 보안 패턴 상세 <span style="font-weight:400;font-size:11px;color:var(--text-muted);margin-left:6px">총 ${SECURITY_PATTERNS.length}개 · security-patterns.json</span></div>
+                </div>
+                <div style="padding:14px 18px;display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+                    ${(() => {
+                        const cats = {};
+                        SECURITY_PATTERNS.forEach(p => { if (!cats[p.category]) cats[p.category] = {c:0,h:0,m:0,l:0}; cats[p.category][p.severity[0]]++; });
+                        return Object.entries(cats).map(([cat, sv]) => {
+                            const total = sv.c + sv.h + sv.m + sv.l;
+                            return `<div style="background:#f9fafb;border:1px solid var(--border);border-radius:8px;padding:10px 14px;min-width:140px;cursor:pointer" onclick="const d=document.getElementById('sec-detail-${cat.replace(/\s/g,'')}');const ic=this.querySelector('.cat-icon');if(d.style.display==='none'){d.style.display='block';ic.textContent='▼'}else{d.style.display='none';ic.textContent='▶'}">
+                                <div style="font-size:12px;font-weight:700;margin-bottom:6px">${cat} <span class="cat-icon" style="font-size:9px;color:var(--text-muted)">▶</span></div>
+                                <div style="font-size:10px;color:#6b7280">총 ${total}개 패턴</div>
+                                <div style="display:flex;gap:4px;margin-top:6px">
+                                    ${sv.c>0?`<span style="font-size:9px;background:#fef2f2;color:#b91c1c;padding:1px 5px;border-radius:3px">C:${sv.c}</span>`:''}
+                                    ${sv.h>0?`<span style="font-size:9px;background:#fff8e1;color:#b45309;padding:1px 5px;border-radius:3px">H:${sv.h}</span>`:''}
+                                    ${sv.m>0?`<span style="font-size:9px;background:#eff6ff;color:#1d4ed8;padding:1px 5px;border-radius:3px">M:${sv.m}</span>`:''}
+                                    ${sv.l>0?`<span style="font-size:9px;background:#f5f6f8;color:#6b7280;padding:1px 5px;border-radius:3px">L:${sv.l}</span>`:''}
+                                </div>
+                            </div>`;
+                        }).join('');
+                    })()}
+                </div>
+                ${(() => {
+                    const cats = [...new Set(SECURITY_PATTERNS.map(p => p.category))];
+                    const sevColors = { critical: '#fef2f2;color:#b91c1c', high: '#fff8e1;color:#b45309', medium: '#eff6ff;color:#1d4ed8', low: '#f5f6f8;color:#6b7280' };
+                    const actColors = { block: '#fef2f2;color:#b91c1c', warn: '#fff8e1;color:#b45309', log: '#f5f6f8;color:#6b7280' };
+                    return cats.map(cat => `
+                <div id="sec-detail-${cat.replace(/\s/g,'')}" style="display:none;padding:0 18px 14px">
+                    <div style="font-size:12px;font-weight:700;margin-bottom:8px;color:#333">${cat}</div>
+                    <table class="version-table" style="font-size:11px">
+                        <thead><tr><th>ID</th><th>설명</th><th>등급</th><th>액션</th><th>근거</th></tr></thead>
+                        <tbody>
+                            ${SECURITY_PATTERNS.filter(p => p.category === cat).map(p => `
+                            <tr>
+                                <td><code style="font-size:10px;background:#f5f6f8;padding:2px 6px;border-radius:3px">${p.id}</code></td>
+                                <td>${p.description}</td>
+                                <td><span style="font-size:9px;background:${sevColors[p.severity]};padding:2px 6px;border-radius:3px;font-weight:700">${p.severity.toUpperCase()}</span></td>
+                                <td><span style="font-size:9px;background:${actColors[p.action]};padding:2px 6px;border-radius:3px;font-weight:700">${p.action}</span></td>
+                                <td style="font-size:9px;color:var(--text-muted)">${p.reference}</td>
+                            </tr>`).join('')}
+                        </tbody>
+                    </table>
+                </div>`).join('');
+                })()}
+            </div>` : ''}
+        `;
+            }
+        }
+
+
+
+        function insertVar(v) {
+            const ta = document.getElementById('system-prompt-ta');
+            if (!ta) return;
+            const pos = ta.selectionStart;
+            ta.value = ta.value.slice(0, pos) + v + ta.value.slice(ta.selectionEnd);
+            ta.focus();
+            ta.setSelectionRange(pos + v.length, pos + v.length);
+        }
+
+        function validatePrompt(agent) {
+            const p = agent.systemPrompt;
+            const warnings = [];
+            const errors = [];
+
+            // 필수 섹션 검사
+            if (!p.includes('[역할 정의]') && !p.includes('역할 정의')) errors.push('[역할 정의] 섹션이 누락되었습니다.');
+            if (!p.includes('[업무 범위]') && !p.includes('업무 범위')) errors.push('[업무 범위] 섹션이 누락되었습니다.');
+            if (!p.includes('[제한 규칙]') && !p.includes('제한 규칙')) errors.push('[제한 규칙] 섹션이 누락되었습니다. (보안 필수)');
+
+            // 보안 패턴 기반 검사
+            Object.entries(PATTERN_CATEGORIES).forEach(([cat, cfg]) => {
+                const hasDefense = cfg.keywords.some(kw => p.includes(kw));
+                if (!hasDefense) {
+                    const patCount = SECURITY_PATTERNS.filter(sp => sp.category === cat).length;
+                    if (cat === '개인정보') errors.push(`개인정보 보호 문구가 없습니다. (${patCount}개 패턴 방어 필요)`);
+                    else if (cat === '프롬프트 인젝션') warnings.push(`인젝션 방어 문구가 부족합니다. (${patCount}개 공격 패턴 대응 필요)`);
+                    else if (cat === '업무 범위') warnings.push(`업무 범위 제한 문구가 부족합니다. (${patCount}개 패턴 대응 필요)`);
+                }
+            });
+
+            // 길이 검사
+            if (p.length < 50) errors.push(`프롬프트가 너무 짧습니다. (현재 ${p.length}자, 최소 50자)`);
+            if (p.length > 5000) warnings.push(`프롬프트가 깁니다. (현재 ${p.length}자, 권장 5000자 이하)`);
+
+            return { errors, warnings, isValid: errors.length === 0 };
+        }
+
+        function updateInferenceParam(key, value) {
+            if (selectedAgent === null) return;
+            const a = AGENTS[selectedAgent];
+            if (key === 'temp') {
+                a.temp = parseFloat(value) || 0.3;
+            } else if (key === 'tokens') {
+                a.tokens = parseInt(value) || 1024;
+            }
+            showToast(`✅ ${key === 'temp' ? 'Temperature' : 'Max Tokens'} → ${value} 로 변경됨`);
+        }
+
+        function savePrompt() {
+            if (selectedAgent === null) { showToast('⚠️ Agent를 먼저 선택하세요.'); return; }
+            const a = AGENTS[selectedAgent];
+
+            // 잠금 상태 검사
+            const st = approvalStates[a.id];
+            if (st === 'review' || st === 'approved' || st === 'deployed') {
+                showToast(`⚠️ 현재 ${APPROVAL_LABELS[st]} 상태입니다. 새 버전을 생성하세요.`);
+                return;
+            }
+
+            if (currentTab === 'system') {
+                const ta = document.getElementById('system-prompt-ta');
+                if (ta) a.systemPrompt = ta.value;
+            } else if (currentTab === 'fewshot') {
+                const ta = document.getElementById('fewshot-ta');
+                if (ta) a.fewshot = ta.value;
+            }
+
+            // 프롬프트 유효성 검증
+            const result = validatePrompt(a);
+            if (!result.isValid) {
+                const msg = '❌ 저장 실패 — 프롬프트 유효성 오류:\n\n' + result.errors.map(e => '• ' + e).join('\n');
+                if (result.warnings.length > 0) {
+                    alert(msg + '\n\n⚠️ 경고:\n' + result.warnings.map(w => '• ' + w).join('\n'));
+                } else {
+                    alert(msg);
+                }
+                return;
+            }
+            // 경고만 있을 때
+            if (result.warnings.length > 0) {
+                const proceed = confirm('⚠️ 경고 사항이 있습니다:\n\n' + result.warnings.map(w => '• ' + w).join('\n') + '\n\n그래도 저장하시겠습니까?');
+                if (!proceed) return;
+            }
+
+            // 최초 등록인 경우 버전 생성
+            const isFirstSave = a.versions.length === 0;
+            if (isFirstSave) {
+                const ver = prompt('최초 등록 버전 번호를 입력하세요:', 'v1.0.0');
+                if (!ver) { showToast('⚠️ 버전 번호 입력이 필요합니다.'); return; }
+                const desc = prompt('버전 설명을 입력하세요:', '초기 프롬프트 등록');
+                a.version = ver;
+                a.versions = [{ ver, date: new Date().toISOString().slice(0,10), desc: desc || '초기 프롬프트 등록', current: true }];
+            }
+
+            // 저장 시 승인 상태를 'saved'로 변경
+            approvalStates[a.id] = 'saved';
+            addAuditLog(a, 'edit', isFirstSave ? '프롬프트 최초 등록' : '프롬프트 저장', isFirstSave ? `${a.name} — ${a.version} 최초 등록` : '시스템 프롬프트 수정 후 저장됨 (유효성 검증 통과)');
+            showToast(`✅ ${a.name} ${isFirstSave ? '최초 등록' : '저장'} 완료 → 버전 히스토리에서 검토 요청을 진행하세요.`);
+            // 저장 후 버전 히스토리 탭으로 자동 이동
+            switchTab('history');
+        }
+
+        function resetPrompt() {
+            if (!confirm('현재 편집 내용을 초기화하시겠습니까?')) return;
+            renderEditor();
+            showToast('프롬프트가 초기화되었습니다.');
+        }
+
+        function previewDiff() {
+            if (selectedAgent === null) return;
+            const ta = document.getElementById('system-prompt-ta');
+            if (!ta) return;
+            const original = AGENTS[selectedAgent].systemPrompt;
+            const current = ta.value;
+            if (original === current) { showToast('변경된 내용이 없습니다.'); return; }
+
+            const origLines = original.split('\n');
+            const curLines = current.split('\n');
+            let diffHtml = '';
+            let added = 0, removed = 0;
+            const maxLen = Math.max(origLines.length, curLines.length);
+
+            for (let i = 0; i < maxLen; i++) {
+                const ol = origLines[i];
+                const cl = curLines[i];
+                if (ol === undefined) {
+                    diffHtml += `<div class="diff-line added">+ ${cl}</div>`;
+                    added++;
+                } else if (cl === undefined) {
+                    diffHtml += `<div class="diff-line removed">- ${ol}</div>`;
+                    removed++;
+                } else if (ol !== cl) {
+                    diffHtml += `<div class="diff-line removed">- ${ol}</div>`;
+                    diffHtml += `<div class="diff-line added">+ ${cl}</div>`;
+                    added++; removed++;
+                } else {
+                    diffHtml += `<div class="diff-line context">  ${ol}</div>`;
+                }
+            }
+
+            let overlay = document.getElementById('diff-modal');
+            if (!overlay) {
+                overlay = document.createElement('div');
+                overlay.id = 'diff-modal';
+                overlay.className = 'diff-overlay';
+                document.body.appendChild(overlay);
+            }
+            overlay.innerHTML = `
+                <div class="diff-box">
+                    <div class="diff-header">
+                        <h3>📝 변경 비교 (Diff) — ${AGENTS[selectedAgent].name}</h3>
+                        <button class="btn btn-outline btn-sm" onclick="document.getElementById('diff-modal').classList.remove('show')">닫기</button>
+                    </div>
+                    <div class="diff-body">${diffHtml}</div>
+                    <div class="diff-stats">
+                        <span>📊 원본 ${origLines.length}줄 → 수정 ${curLines.length}줄</span>
+                        <span style="color:#166534">➕ ${added}줄 추가</span>
+                        <span style="color:#991b1b">➖ ${removed}줄 삭제</span>
+                        <span>문자: ${original.length} → ${current.length} (${current.length - original.length >= 0 ? '+' : ''}${current.length - original.length})</span>
+                    </div>
+                </div>`;
+            overlay.classList.add('show');
+            overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.classList.remove('show'); });
+        }
+
+        function rollback(ver) {
+            if (!confirm(`${ver}으로 롤백하시겠습니까? 현재 프롬프트가 덮어씌워집니다.`)) return;
+            if (selectedAgent === null) return;
+            const a = AGENTS[selectedAgent];
+            // 현재 버전 해제, 선택한 버전을 현재로
+            a.versions.forEach(v => v.current = false);
+            const target = a.versions.find(v => v.ver === ver);
+            if (target) { target.current = true; a.version = ver; }
+            approvalStates[a.id] = 'deployed';
+            addAuditLog(a, 'rollback', `${ver}으로 롤백`, `이전 안전 버전으로 복구됨`);
+            renderAgentList();
+            renderEditor();
+            showToast(`✅ ${ver}으로 롤백 완료 — 즉시 운영 반영됨`);
+        }
+
+        function createVersion(mode) {
+            if (selectedAgent === null) return;
+            const a = AGENTS[selectedAgent];
+
+            // 진행 중 상태 검사 — saved/review/approved 상태에서는 신규 스냅샷 차단
+            const st = approvalStates[a.id];
+            if (st === 'saved' || st === 'review' || st === 'approved') {
+                const stLabel = APPROVAL_LABELS[st];
+                showToast(`⚠️ 현재 ${stLabel} 상태의 버전이 있습니다. 먼저 배포하거나 롤백하세요.`);
+                return;
+            }
+
+            // 현재 버전을 기본값으로 제시 (사용자가 변경 범위에 맞게 수정)
+            const curVer = a.version;
+            const suggestParts = curVer.replace('v', '').split('.').map(Number);
+            suggestParts[2]++;
+            const suggestVer = 'v' + suggestParts.join('.');
+
+            const newVer = prompt(`📌 새 버전 번호를 입력하세요:\n\n현재 버전: ${curVer}\n\n• Patch (텍스트 수정): ${suggestVer}\n• Minor (기능 추가): v${suggestParts[0]}.${suggestParts[1]+1}.0\n• Major (구조 변경): v${suggestParts[0]+1}.0.0`, suggestVer);
+            if (!newVer) { showToast('⚠️ 버전 번호 입력이 필요합니다.'); return; }
+
+            const today = new Date().toISOString().slice(0, 10);
+            const desc = prompt('📝 변경 내용을 입력하세요:', '프롬프트 수정');
+            if (!desc) { showToast('⚠️ 변경 내용을 입력해야 합니다.'); return; }
+            // 기존 current 버전은 유지 (현재 운영 중인 버전 식별 가능)
+            a.versions.unshift({ ver: newVer, date: today, desc: desc, current: false, author: '김AI' });
+            a.version = newVer;
+            // 새 스냅샷은 검토가 필요한 상태로 시작
+            approvalStates[a.id] = 'saved';
+            addAuditLog(a, 'edit', '새 버전 스냅샷 생성', `${newVer} 생성됨 — 검토 요청 필요`);
+            renderAgentList();
+
+            if (mode === 'stay') {
+                // 잠금 배너에서 호출 → 현재 탭 유지 (편집 가능 상태로 갱신)
+                renderEditor();
+                showToast(`✅ ${newVer} 생성 완료 — 프롬프트를 수정하세요.`);
+            } else {
+                // 히스토리 탭에서 호출 → 시스템 프롬프트 탭으로 이동
+                showToast(`✅ ${newVer} 생성 완료 — 프롬프트를 수정하세요.`);
+                switchTab('system');
+            }
+        }
+
+
+
+        // 승인 프로세스 진행
+        function advanceApproval(agentId, nextState) {
+            const a = AGENTS.find(ag => ag.id === agentId);
+            if (!a) return;
+            approvalStates[agentId] = nextState;
+            const labels = {
+                review: { type: 'edit', action: '검토 요청 전송', detail: '시스템 관리자에게 검토 요청이 전송됨' },
+                approved: { type: 'approve', action: '검토 승인', detail: '보안 정책 준수 확인 후 승인됨' },
+                deployed: { type: 'deploy', action: '프로덕션 배포', detail: '보안 체크리스트 통과 후 배포 완료' }
+            };
+            const info = labels[nextState];
+            // 배포 완료 시 최신 버전을 current로 전환
+            if (nextState === 'deployed') {
+                a.versions.forEach(v => v.current = false);
+                if (a.versions.length > 0) a.versions[0].current = true;
+            }
+            addAuditLog(a, info.type, info.action, info.detail);
+            renderAgentList();
+            renderEditor();
+            showToast(`${APPROVAL_LABELS[nextState]} — ${a.name}`);
+        }
+
+        function rejectApproval(agentId) {
+            const a = AGENTS.find(ag => ag.id === agentId);
+            if (!a) return;
+            const reason = prompt('❌ 반려 사유를 입력하세요:', '보안 정책 미충족');
+            if (!reason) { showToast('⚠️ 반려 사유를 입력해야 합니다.'); return; }
+            approvalStates[agentId] = 'saved';
+            addAuditLog(a, 'rollback', '검토 반려', `반려 사유: ${reason}`);
+            renderAgentList();
+            // 반려 후 시스템 프롬프트 탭으로 이동하여 수정 유도
+            showToast(`❌ 반려: ${reason} — ${a.name} 프롬프트를 수정하세요.`);
+            switchTab('system');
+        }
+
+        function addAuditLog(agent, type, action, detail) {
+            const names = { edit: '김AI (AI 엔지니어)', approve: '박관리 (시스템 관리자)', deploy: '박관리 (시스템 관리자)', rollback: '시스템' };
+            const avatars = { edit: '👨‍💻', approve: '👁️', deploy: '🚀', rollback: '⚠️' };
+            const bgs = { edit: '#eff6ff', approve: '#fef3c7', deploy: '#fef2f2', rollback: '#fef2f2' };
+            auditLogs.unshift({
+                avatar: avatars[type], bg: bgs[type],
+                name: names[type], action: action,
+                detail: `${agent.name} ${agent.version} — ${detail}`,
+                type: type, time: '방금 전'
+            });
+            // 통합 감사 로그에도 적재
+            appendGlobalAuditLog(type, agent.id, agent.name,
+                `${action} — ${agent.name} ${agent.version} — ${detail}`);
+        }
+
+        function exportPrompts() {
+            const data = JSON.stringify(AGENTS.map(a => ({ id: a.id, version: a.version, systemPrompt: a.systemPrompt, fewshot: a.fewshot })), null, 2);
+            const blob = new Blob([data], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = `prompts_${new Date().toISOString().slice(0, 10)}.json`; a.click();
+            showToast('프롬프트가 내보내기되었습니다.');
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg; t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 3000);
+        }
+
+        // ── Summary Strip ──
+        function renderSummary() {
+            const total   = AGENTS.length;
+            const deployed = AGENTS.filter(a => approvalStates[a.id] === 'deployed').length;
+            const withTools = AGENTS.filter(a => a.tools && a.tools.length > 0).length;
+            const hasPII  = AGENTS.filter(a => a.handlesPersonalData).length;
+            const strip = document.getElementById('summary-strip');
+            if (!strip) return;
+            strip.innerHTML = `
+                <div class="summary-stat">
+                    <div class="summary-val">${total}</div>
+                    <div class="summary-label">Agent 총계</div>
+                </div>
+                <div class="summary-stat">
+                    <div class="summary-val" style="color:var(--primary)">${deployed}</div>
+                    <div class="summary-label">배포 완료</div>
+                </div>
+                <div class="summary-stat">
+                    <div class="summary-val">${withTools}</div>
+                    <div class="summary-label">Tool 연동</div>
+                </div>
+                <div class="summary-stat">
+                    <div class="summary-val" style="color:#ef4444">${hasPII}</div>
+                    <div class="summary-label">개인정보 취급</div>
+                </div>
+            `;
+        }
+
+        // 페이지 초기화: agents.json 로드 후 렌더링
+        (async function init() {
+            await loadAgents();
+            initApprovalStates();
+            renderSummary();
+            renderAgentList();
+            if (AGENTS.length > 0) selectAgent(0);
+        })();
+    </script>
+</body>
+
+</html>

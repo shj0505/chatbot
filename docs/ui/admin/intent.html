@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>인텐트 관리 — 풀무원 AI 관리자</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=JetBrains+Mono:wght@400;600&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="css/admin.css">
+    <style>
+        /* ── intent.html 고유 스타일 ── */
+        .trigger-chips {
+            display: flex;
+            gap: 4px;
+            flex-wrap: wrap
+        }
+
+        .trigger-chip {
+            background: #f5f6f8;
+            color: var(--text-muted);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 10px
+        }
+
+        .type-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 700
+        }
+
+        .conf-mini {
+            display: flex;
+            align-items: center;
+            gap: 6px
+        }
+
+        .conf-mini-bar {
+            width: 40px;
+            height: 4px;
+            background: #e8ecf0;
+            border-radius: 2px;
+            overflow: hidden
+        }
+
+        .conf-mini-fill {
+            height: 100%;
+            border-radius: 2px;
+            background: linear-gradient(90deg, var(--primary), var(--primary-dark))
+        }
+
+        .conf-mini-val {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-muted);
+            min-width: 28px
+        }
+
+        .row-actions {
+            display: flex;
+            gap: 4px
+        }
+
+        .action-btns {
+            display: flex;
+            gap: 6px
+        }
+
+        .keywords-wrap {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 8px
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="layout">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <a href="overview.html" class="sidebar-logo">
+                <div class="sidebar-logo-icon">🌿</div>
+                <div>
+                    <div class="sidebar-logo-text">디자인밀 AI</div>
+                    <div class="sidebar-logo-sub">관리자 콘솔</div>
+                </div>
+            </a>
+
+            <div id="nav-placeholder"></div>
+            <script src="js/nav-loader.js"></script>
+            <div class="sidebar-footer">풀무원 디자인밀 AI · POC v1.0</div>
+        </aside>
+
+        <div class="main">
+            <div class="topbar">
+                <div class="topbar-title">🎯 인텐트 관리</div>
+                <div class="topbar-right">
+                    <button class="btn btn-outline btn-sm" onclick="exportIntents()">📥 CSV 내보내기</button>
+                    <button class="btn btn-primary btn-sm" onclick="openPanel(null)">+ 인텐트 추가</button>
+                </div>
+            </div>
+
+            <div class="content">
+                <!-- Summary Cards -->
+                <div class="meta-row" id="summary-row"></div>
+
+                <!-- Filter Row -->
+                <div class="filter-bar">
+                    <input type="text" class="search-input" id="search-input" placeholder="🔍 인텐트명, ID 또는 키워드 검색..."
+                        oninput="filterIntents()">
+                    <select class="filter-select" id="filter-status" onchange="filterIntents()">
+                        <option value="">전체 상태</option>
+                        <option value="active">활성</option>
+                        <option value="inactive">비활성</option>
+                    </select>
+                    <select class="filter-select" id="filter-agent" onchange="filterIntents()">
+                        <option value="">전체 Agent</option>
+                    </select>
+                    <select class="filter-select" id="filter-type" onchange="filterIntents()">
+                        <option value="">전체 유형</option>
+                    </select>
+                </div>
+
+                <!-- Section Header -->
+                <div class="section-header">
+                    <div class="section-title">인텐트 목록</div>
+                    <div class="section-count" id="list-count"></div>
+                </div>
+
+                <div class="tbl-wrap" id="intent-grid"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Overlay & Panel -->
+    <div class="overlay" id="overlay" onclick="closePanel()"></div>
+    <div class="panel" id="panel">
+        <div class="panel-header">
+            <div class="panel-title" id="panel-title">인텐트 추가</div>
+            <button class="panel-close" onclick="closePanel()">✕</button>
+        </div>
+        <div class="panel-body">
+            <div class="form-group">
+                <label class="form-label">인텐트 ID *</label>
+                <input type="text" class="form-input" id="f-id" placeholder="예: SCHEDULE_CHANGE">
+                <div class="form-hint" id="f-id-hint">대문자 + 언더스코어 사용 (예: SCHEDULE_CHANGE)</div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">인텐트명 *</label>
+                <input type="text" class="form-input" id="f-name" placeholder="예: 배송일 변경">
+            </div>
+            <div class="form-group">
+                <label class="form-label">상태</label>
+                <select class="form-select" id="f-status">
+                    <option value="active">활성</option>
+                    <option value="inactive">비활성</option>
+                </select>
+                <div class="form-hint">활성: 챗봇에서 인식 대상 &nbsp;·&nbsp; 비활성: 인식 제외 (라우팅 안됨)</div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">설명</label>
+                <textarea class="form-textarea" id="f-desc" placeholder="이 인텐트의 역할을 설명해주세요..."></textarea>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">연결 AI Agent <span style="font-size:10px;color:var(--primary);font-weight:600">← 라우팅 연결 기준</span></label>
+                    <select class="form-select" id="f-agent">
+                        <!-- agents.json에서 동적 로드 -->
+                    </select>
+                    <div class="form-hint">의도 인식 시 오케스트레이터가 이 Agent를 호출합니다. 무한피드백 체인은 → <a href="routing.html" style="color:var(--primary)">라우팅 규칙</a>에서 설정</div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">유형</label>
+                    <select class="form-select" id="f-type">
+                        <!-- codes.json에서 동적 로드 -->
+                    </select>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">인식 키워드</label>
+                <input type="text" class="form-input" id="f-keyword-input" placeholder="키워드 입력 후 Enter"
+                    onkeydown="addKeyword(event)">
+                <div class="keywords-wrap" id="f-keywords"></div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">신뢰도 임계값 (%)</label>
+                    <input type="number" class="form-input" id="f-threshold" min="50" max="99" value="80"
+                        placeholder="80">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">최대 재시도 횟수</label>
+                    <input type="number" class="form-input" id="f-retry" min="0" max="5" value="2" placeholder="2">
+                    <div class="form-hint">인텐트 인식 실패 시 재시도 횟수 (0=재시도 없음)</div>
+                </div>
+            </div>
+
+        </div>
+        <div class="panel-footer">
+            <button class="btn btn-outline" onclick="closePanel()">취소</button>
+            <button class="btn btn-primary" onclick="saveIntent()">저장</button>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        let INTENTS = [];
+        let AGENT_META = {};
+
+        let editingIndex = null;
+
+        // ── 감사 로그 (Audit Log) ──
+        const AUDIT_KEY = 'GLOBAL_AUDIT_LOG';
+        function appendAuditLog(type, intentId, intentName, detail) {
+            const logs = JSON.parse(localStorage.getItem(AUDIT_KEY) || '[]');
+            logs.unshift({
+                ts: new Date().toISOString(),
+                source: 'intent',
+                type,
+                targetId: intentId,
+                targetName: intentName,
+                detail,
+                actor: '관리자',
+                actorRole: '시스템 관리자'
+            });
+            if (logs.length > 1000) logs.length = 1000;
+            localStorage.setItem(AUDIT_KEY, JSON.stringify(logs));
+        }
+
+        const AGENT_COLORS = [
+            '#e8f9f1', '#e8f0fe', '#fff3e0', '#f0fdf4',
+            '#fce4ec', '#fef9c3', '#f3e8ff', '#f5f6f8'
+        ];
+
+        // codes.json으로 런타임에 답힐지는 공통 코드
+        let CODES = {};
+        let TYPE_META = {
+            A: { label: 'A유형', desc: '패스스루', color: '#e8f0fe', text: '#1565c0' },
+            B: { label: 'B유형', desc: 'Fallback',   color: '#f3e8ff', text: '#7c3aed' },
+            C: { label: 'C유형', desc: '자동실행', color: '#e8f9f1', text: '#0d9e62' },
+            D: { label: 'D유형', desc: '확인실행', color: '#fff3e0', text: '#e65100' }
+        };
+
+        async function init() {
+            // ① codes.json 선로드 — TYPE_META / 필터 드롭다운 실시간 갱신
+            try {
+                CODES = await fetch('data/codes.json').then(r => r.json());
+                TYPE_META = Object.fromEntries((CODES.intentTypes || []).map(t => [t.id, t]));
+                // 필터 유형 드롭다운 동적 적용
+                const filterType = document.getElementById('filter-type');
+                filterType.innerHTML = '<option value="">전체 유형</option>';
+                (CODES.intentTypes || []).forEach(t => {
+                    const o = document.createElement('option');
+                    o.value = t.id; o.textContent = `${t.label} (${t.desc})`;
+                    filterType.appendChild(o);
+                });
+                // 편집 패널 유형 select 동적 적용
+                const fType = document.getElementById('f-type');
+                fType.innerHTML = (CODES.intentTypes || []).map(t =>
+                    `<option value="${t.id}">${t.label} — ${t.desc}</option>`
+                ).join('');
+            } catch(e) { console.warn('codes.json 로드 실패 — 기본값 TYPE_META 사용', e); }
+
+            // ② agents.json 동적 로드
+            try {
+                const agentsRes = await fetch('data/agents.json');
+                const agents = await agentsRes.json();
+                agents.forEach((a, i) => {
+                    AGENT_META[a.id] = {
+                        label: a.name,
+                        icon: a.icon || '🤖',
+                        color: a.color || AGENT_COLORS[i % AGENT_COLORS.length]
+                    };
+                });
+                // Agent 필터 옵션 동적 생성
+                const agentSelect = document.getElementById('filter-agent');
+                agents.forEach(a => {
+                    const opt = document.createElement('option');
+                    opt.value = a.id;
+                    opt.textContent = `${a.icon || '🤖'} ${a.name}`;
+                    agentSelect.appendChild(opt);
+                });
+                // 편집 패널 Agent select도 동적 생성
+                const panelAgentSelect = document.getElementById('f-agent');
+                panelAgentSelect.innerHTML = '';
+                agents.forEach(a => {
+                    const opt = document.createElement('option');
+                    opt.value = a.id;
+                    opt.textContent = `${a.icon || '🤖'} ${a.name}`;
+                    panelAgentSelect.appendChild(opt);
+                });
+            } catch (e) {
+                console.warn('agents.json 로드 실패', e);
+            }
+            try {
+                const res = await fetch('data/intents.json');
+                INTENTS = await res.json();
+            } catch (e) {
+                console.warn('intents.json 로드 실패, 기본 데이터 사용', e);
+            }
+            renderSummary();
+            renderIntents(INTENTS);
+        }
+
+        function renderSummary() {
+            const total = INTENTS.length;
+            const active = INTENTS.filter(i => i.status === 'active').length;
+
+            document.getElementById('summary-row').innerHTML = `
+                <div class="meta-card">
+                    <div class="meta-icon" style="background:#e8f9f1">🎯</div>
+                    <div>
+                        <div class="meta-val">${total}</div>
+                        <div class="meta-label">전체 인텐트</div>
+                    </div>
+                </div>
+                <div class="meta-card">
+                    <div class="meta-icon" style="background:#e8f0fe">✅</div>
+                    <div>
+                        <div class="meta-val" style="color:var(--primary)">${active}</div>
+                        <div class="meta-label">활성 인텐트</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderIntents(list) {
+            const grid = document.getElementById('intent-grid');
+            document.getElementById('list-count').textContent = `총 ${list.length}개`;
+
+            if (list.length === 0) {
+                grid.innerHTML = `<div class="empty-state"><div class="ei">🔍</div><p>검색 결과가 없습니다.</p></div>`;
+                return;
+            }
+
+            // Agent별 묶기
+            const grouped = {};
+            list.forEach(intent => {
+                const a = intent.agent;
+                if (!grouped[a]) grouped[a] = [];
+                grouped[a].push(intent);
+            });
+
+            grid.innerHTML = '';
+
+            // 테이블 생성
+            const table = document.createElement('table');
+            table.className = 'tbl';
+            table.innerHTML = `<thead><tr>
+                <th style="width:50px">활성</th>
+                <th>인텐트명</th>
+                <th>ID</th>
+                <th>대표 발화</th>
+                <th>유형</th>
+                <th>신뢰도</th>
+                <th style="width:100px"></th>
+            </tr></thead>`;
+            const tbody = document.createElement('tbody');
+
+            Object.entries(grouped).forEach(([agentId, items]) => {
+                const agentMeta = AGENT_META[agentId] || { label: agentId, icon: '🤖', color: '#f5f6f8' };
+                const agentColor = agentMeta.color || '#f5f6f8';
+
+                // Agent 그룹 구분 행
+                const groupRow = document.createElement('tr');
+                groupRow.className = 'group-row';
+                groupRow.innerHTML = `<td colspan="7" style="border-left:3px solid ${agentColor}">
+                    <span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${agentColor};border:1px solid #d0d7de;margin-right:6px"></span>
+                    ${agentMeta.icon} ${agentMeta.label}
+                    <span style="margin-left:8px;font-weight:400;color:#b2bec3">${items.length}개</span>
+                </td>`;
+                tbody.appendChild(groupRow);
+
+                items.forEach(intent => {
+                    const realIdx   = INTENTS.indexOf(intent);
+                    const typeMeta  = TYPE_META[intent.type] || {};
+                    const confPct   = Math.round((intent.confidence || 0) * 100);
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td style="text-align:center">
+                            <div class="toggle ${intent.status === 'active' ? 'on' : ''}" onclick="event.stopPropagation();toggleStatus(${realIdx})" style="width:32px;height:18px"></div>
+                        </td>
+                        <td style="font-weight:600">${intent.name}</td>
+                        <td class="id-cell">${intent.id}</td>
+                        <td><div class="trigger-chips">${(intent.triggers || []).slice(0, 2).map(t => `<span class="trigger-chip">${t}</span>`).join('')}</div></td>
+                        <td><span class="type-badge" style="background:${typeMeta.color};color:${typeMeta.text}">${typeMeta.label}</span></td>
+                        <td><span style="font-size:12px;font-weight:600;color:${confPct >= 80 ? 'var(--primary-dark)' : confPct >= 60 ? '#b45309' : '#b91c1c'}">${confPct}%</span></td>
+                        <td><div class="row-actions">
+                            <button class="row-action-btn" onclick="openPanel(${realIdx})">편집</button>
+                        </div></td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            });
+
+            table.appendChild(tbody);
+            grid.appendChild(table);
+        }
+
+        function filterIntents() {
+            const q = document.getElementById('search-input').value.toLowerCase();
+            const statusFilter = document.getElementById('filter-status').value;
+            const agentFilter = document.getElementById('filter-agent').value;
+            const typeFilter = document.getElementById('filter-type')?.value || '';
+            const filtered = INTENTS.filter(i => {
+                const matchQ = !q || i.name.toLowerCase().includes(q) || i.id.toLowerCase().includes(q) || (i.triggers || []).some(k => k.toLowerCase().includes(q));
+                const matchS = !statusFilter || i.status === statusFilter;
+                const matchA = !agentFilter || i.agent === agentFilter;
+                const matchT = !typeFilter || i.type === typeFilter;
+                return matchQ && matchS && matchA && matchT;
+            });
+            renderIntents(filtered);
+        }
+
+        function toggleStatus(idx) {
+            const prev = INTENTS[idx].status;
+            INTENTS[idx].status = prev === 'active' ? 'inactive' : 'active';
+            const next = INTENTS[idx].status;
+            appendAuditLog('status_change', INTENTS[idx].id, INTENTS[idx].name,
+                `인텐트 상태 변경: ${prev} → ${next}`);
+            filterIntents();
+            renderSummary();
+            showToast(`${INTENTS[idx].name} 인텐트가 ${next === 'active' ? '활성화' : '비활성화'}되었습니다.`);
+        }
+
+
+
+        function exportIntents() {
+            const data = JSON.stringify(INTENTS, null, 2);
+            const blob = new Blob([data], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `intents_${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            showToast('인텐트 데이터가 내보내기되었습니다.');
+        }
+
+        function openPanel(idx) {
+            editingIndex = idx;
+            document.getElementById('panel-title').textContent = idx === null ? '인텐트 추가' : '인텐트 편집';
+
+            if (idx !== null) {
+                const i = INTENTS[idx];
+                const idField = document.getElementById('f-id');
+                idField.value = i.id;
+                idField.readOnly = true;
+                idField.style.background = '#f3f4f6';
+                idField.style.color = 'var(--text-muted)';
+                idField.style.cursor = 'not-allowed';
+                idField.style.borderColor = '#e8ecf0';
+                const hint = document.getElementById('f-id-hint');
+                hint.textContent = '🔒 인텐트 ID는 등록 후 변경할 수 없습니다.';
+                hint.style.color = '#e17055';
+                document.getElementById('f-name').value = i.name;
+                document.getElementById('f-desc').value = i.description || '';
+                document.getElementById('f-agent').value = i.agent;
+                document.getElementById('f-type').value = i.type || 'C';
+                document.getElementById('f-threshold').value = Math.round((i.confidence || 0.8) * 100);
+                document.getElementById('f-retry').value = i.retry || 2;
+                document.getElementById('f-status').value = i.status || 'active';
+                renderKeywordChips(i.triggers || []);
+            } else {
+                const idField = document.getElementById('f-id');
+                idField.value = '';
+                idField.readOnly = false;
+                idField.style.background = '';
+                idField.style.color = '';
+                idField.style.cursor = '';
+                idField.style.borderColor = '';
+                const hint2 = document.getElementById('f-id-hint');
+                hint2.textContent = '대문자 + 언더스코어 사용 (예: SCHEDULE_CHANGE)';
+                hint2.style.color = 'var(--text-muted)';
+                document.getElementById('f-name').value = '';
+                document.getElementById('f-desc').value = '';
+                document.getElementById('f-agent').value = 'DELIVERY_AGENT';
+                document.getElementById('f-type').value = 'C';
+                document.getElementById('f-threshold').value = 80;
+                document.getElementById('f-retry').value = 2;
+                document.getElementById('f-status').value = 'active';
+                renderKeywordChips([]);
+            }
+
+            document.getElementById('panel').classList.add('show');
+            document.getElementById('overlay').classList.add('show');
+        }
+
+        function closePanel() {
+            document.getElementById('panel').classList.remove('show');
+            document.getElementById('overlay').classList.remove('show');
+        }
+
+        let currentKeywords = [];
+        function renderKeywordChips(kws) {
+            currentKeywords = [...kws];
+            const wrap = document.getElementById('f-keywords');
+            wrap.innerHTML = currentKeywords.map((k, i) =>
+                `<span class="keyword-chip">${k} <button onclick="removeKeyword(${i})">×</button></span>`
+            ).join('');
+        }
+
+        function addKeyword(e) {
+            if (e.key !== 'Enter') return;
+            const val = e.target.value.trim();
+            if (!val || currentKeywords.includes(val)) return;
+            currentKeywords.push(val);
+            renderKeywordChips(currentKeywords);
+            e.target.value = '';
+        }
+
+        function removeKeyword(idx) {
+            currentKeywords.splice(idx, 1);
+            renderKeywordChips(currentKeywords);
+        }
+
+
+
+        function saveIntent() {
+            const id = document.getElementById('f-id').value.trim();
+            const name = document.getElementById('f-name').value.trim();
+            if (!id || !name) {
+                showToast('⚠️ 인텐트 ID와 이름은 필수입니다.');
+                return;
+            }
+            const intent = {
+                id: editingIndex !== null ? INTENTS[editingIndex].id : id.toUpperCase().replace(/\s+/g, '_'),
+                name,
+                description: document.getElementById('f-desc').value.trim(),
+                agent: document.getElementById('f-agent').value,
+                type: document.getElementById('f-type').value,
+                status: document.getElementById('f-status').value,
+                confidence: (parseInt(document.getElementById('f-threshold').value) || 80) / 100,
+                triggers: [...currentKeywords],
+                retry: parseInt(document.getElementById('f-retry').value) || 2
+            };
+            const isEdit = editingIndex !== null;
+            const prevAgent = isEdit ? INTENTS[editingIndex]?.agent : null;  // 저장 전 이전 Agent 캡처
+
+            if (isEdit) { INTENTS[editingIndex] = intent; }
+            else { INTENTS.push(intent); }
+
+            // 기본 저장 감사 로그
+            appendAuditLog(isEdit ? 'edit' : 'create', intent.id, intent.name,
+                isEdit
+                    ? `인텐트 수정 — Agent: ${intent.agent}, 키워드: ${intent.triggers.length}개`
+                    : `인텐트 신규 추가 — Agent: ${intent.agent}`);
+
+            // Agent 변경 시 별도 감사 로그 추가 적재
+            if (isEdit && prevAgent && prevAgent !== intent.agent) {
+                appendAuditLog('agent_change', intent.id, intent.name,
+                    `담당 Agent 변경: ${prevAgent} → ${intent.agent}`);
+            }
+
+            closePanel();
+            filterIntents();
+            renderSummary();
+            showToast(`✅ "${intent.name}" 인텐트가 ${isEdit ? '수정' : '추가'}되었습니다.`);
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 3000);
+        }
+
+        renderSummary();
+        init();
+
+    </script>
+
+</body>
+
+</html>

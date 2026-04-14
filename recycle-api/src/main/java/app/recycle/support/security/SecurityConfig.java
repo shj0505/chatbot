@@ -37,6 +37,8 @@ public class SecurityConfig {
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         // 인증 API (로그인, 토큰 갱신)
                         .requestMatchers("/api/auth/**").permitAll()
+                        // Mock API (Stub)
+                        .requestMatchers("/mock/**").permitAll()
                         // Health check
                         .requestMatchers("/actuator/health").permitAll()
                         // 기존 API (임시 허용 - 점진적 마이그레이션용)

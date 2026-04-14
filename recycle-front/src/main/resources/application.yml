@@ -31,12 +31,12 @@ spring:
     mode: HTML
     encoding: UTF-8
 
-  # Database (H2 default)
+  # Database (MySQL)
   datasource:
-    url: jdbc:h2:~/recycle-front/h2/app-h2;AUTO_SERVER=TRUE
-    username: sa
+    url: jdbc:mysql://localhost:3306/chatbot?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
+    username: root
     password:
-    driver-class-name: org.h2.Driver
+    driver-class-name: com.mysql.cj.jdbc.Driver
 
   # JPA/Hibernate
   jpa:
@@ -48,7 +48,6 @@ spring:
         show_sql: true
         format_sql: true
         use_sql_comments: true
-        use_nationalized_character_data: true
         highlight_sql: true
         query:
           mutation_strategy:

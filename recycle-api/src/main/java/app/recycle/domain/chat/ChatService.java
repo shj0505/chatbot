@@ -196,13 +196,26 @@ public class ChatService {
      * 인사말 + 하단 고정 문구 조회.
      * greeting.head → 인사말, greeting.closing → 채팅창 하단 고정 멘트.
      */
-    public Map<String, String> getGreetingData() {
+    public Map<String, String> getGreetingData(String sessionId) {
         String welcome = scenarioService.getActiveScenario("greeting.head")
                 .map(s -> s.getContent())
                 .orElse("안녕하세요! 풀무원 디자인밀 AI 챗봇입니다. 무엇을 도와드릴까요?");
         String closing = scenarioService.getActiveScenario("greeting.closing")
                 .map(s -> s.getContent())
                 .orElse("");
+
+        // 세션이 있고 아직 메시지가 없는 새 세션이면 인사말을 SYSTEM 메시지로 저장
+        if (sessionId != null && !sessionId.isBlank()) {
+            final String msg = welcome;
+            CompletableFuture.runAsync(() -> {
+                if (messageService.getMessagesBySession(sessionId).isEmpty()) {
+                    saveMessage(sessionId,
+                            "msg_" + UUID.randomUUID().toString().substring(0, 8),
+                            "SYSTEM", msg, null, null, null, null, null, "SUCCESS");
+                }
+            });
+        }
+
         return Map.of("message", welcome, "closingMessage", closing);
     }
 
@@ -231,10 +244,25 @@ public class ChatService {
      * 대화 종료 메시지 조회.
      * farewell.message 시나리오를 반환한다.
      */
-    public Map<String, String> getFarewellData() {
+    public Map<String, String> getFarewellData(String sessionId) {
         String msg = scenarioService.getActiveScenario("farewell.message")
                 .map(s -> s.getContent())
                 .orElse("감사합니다! 다음에 또 이용해 주세요. 👋");
+
+        // 세션이 있으면 종료 메시지 저장 + 세션 EXPIRED 처리
+        if (sessionId != null && !sessionId.isBlank()) {
+            final String farewell = msg;
+            CompletableFuture.runAsync(() -> {
+                saveMessage(sessionId,
+                        "msg_" + UUID.randomUUID().toString().substring(0, 8),
+                        "SYSTEM", farewell, null, null, null, null, null, "SUCCESS");
+                sessionService.getSession(sessionId).ifPresent(s -> {
+                    s.setStatus("EXPIRED");
+                    sessionService.save(s);
+                });
+            });
+        }
+
         return Map.of("message", msg);
     }
 

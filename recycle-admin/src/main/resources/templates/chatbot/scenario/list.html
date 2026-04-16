@@ -3,15 +3,20 @@
       layout:decorate="~{layout/layout}">
 <head>
   <title>응답 문구 관리</title>
+</head>
+<body>
+<section layout:fragment="content">
+
+  <!-- ── 응답 문구 전용 CSS (head th:replace 우회 — body 내 삽입) ── -->
   <style>
     :root {
-      --primary: #1DB97A;
-      --primary-dark: #0d9e62;
-      --primary-light: #e8f9f1;
-      --text: #2d3436;
-      --text-muted: #636e72;
-      --border: #e8ecf0;
-      --bg: #F4F6F9;
+      --sc-primary:       #1DB97A;
+      --sc-primary-dark:  #0d9e62;
+      --sc-primary-light: #e8f9f1;
+      --sc-text:          #2d3436;
+      --sc-muted:         #636e72;
+      --sc-border:        #e8ecf0;
+      --sc-bg:            #F4F6F9;
     }
 
     #msg-wrap {
@@ -21,8 +26,8 @@
       margin-top: 10px;
     }
 
-    /* Left Panel */
-    #left-panel {
+    /* ── 좌측 패널 ── */
+    #sc-left {
       width: 280px;
       flex-shrink: 0;
       display: flex;
@@ -30,41 +35,39 @@
       gap: 12px;
     }
 
-    .search-box {
+    #sc-search-box {
       display: flex;
       align-items: center;
       gap: 8px;
       background: #fff;
-      border: 1.5px solid var(--border);
+      border: 1.5px solid var(--sc-border);
       border-radius: 10px;
       padding: 9px 14px;
     }
-
-    .search-box input {
+    #sc-search-box input {
       border: none;
       background: transparent;
       font-size: 13px;
       outline: none;
       flex: 1;
+      font-family: inherit;
     }
 
-    .cat-card {
+    #sc-cat-card {
       background: #fff;
-      border: 1.5px solid var(--border);
+      border: 1.5px solid var(--sc-border);
       border-radius: 12px;
       overflow: hidden;
     }
-
-    .cat-hd {
+    #sc-cat-hd {
       padding: 14px 18px;
       font-size: 12px;
       font-weight: 800;
-      color: var(--text-muted);
-      border-bottom: 1px solid var(--border);
+      color: var(--sc-muted);
+      border-bottom: 1px solid var(--sc-border);
       background: #fafbfc;
     }
-
-    #cat-list .cat-item {
+    #sc-cat-list .sc-cat-item {
       display: flex;
       align-items: center;
       gap: 10px;
@@ -73,43 +76,28 @@
       transition: background .12s;
       border-bottom: 1px solid #f5f6f8;
       font-size: 13px;
+      font-weight: 500;
     }
-
-    #cat-list .cat-item:last-child {
-      border-bottom: none;
+    #sc-cat-list .sc-cat-item:last-child { border-bottom: none; }
+    #sc-cat-list .sc-cat-item:hover      { background: var(--sc-bg); }
+    #sc-cat-list .sc-cat-item.active {
+      background: var(--sc-primary-light);
+      border-left: 3px solid var(--sc-primary);
+      font-weight: 700;
     }
-
-    #cat-list .cat-item:hover {
-      background: var(--bg);
-    }
-
-    #cat-list .cat-item.active {
-      background: var(--primary-light);
-      border-left: 3px solid var(--primary);
-      font-weight: 600;
-    }
-
-    .cat-icon {
-      font-size: 16px;
-      width: 24px;
-      text-align: center;
-    }
-
-    .cat-label {
-      flex: 1;
-    }
-
-    .cat-count {
+    .sc-cat-icon  { font-size: 16px; width: 24px; text-align: center; }
+    .sc-cat-label { flex: 1; }
+    .sc-cat-count {
       font-size: 10px;
       background: #f0f0f0;
       padding: 2px 7px;
       border-radius: 10px;
       font-weight: 700;
-      color: var(--text-muted);
+      color: var(--sc-muted);
     }
 
-    /* Preview Card */
-    .preview-card {
+    /* ── 미리보기 카드 ── */
+    #sc-preview-card {
       background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
       border-radius: 14px;
       padding: 20px;
@@ -118,115 +106,88 @@
       display: flex;
       flex-direction: column;
     }
-
-    .preview-title {
+    .sc-preview-title {
       font-size: 11px;
       font-weight: 700;
       opacity: .6;
       margin-bottom: 14px;
     }
-
-    .preview-label {
+    .sc-preview-label {
       font-size: 10px;
       opacity: .5;
       margin-bottom: 4px;
     }
-
     #preview-bubble {
-      background: rgba(255, 255, 255, .1);
+      background: rgba(255,255,255,.1);
       border-radius: 12px;
       padding: 12px 16px;
       font-size: 13px;
       line-height: 1.6;
-      border-left: 3px solid var(--primary);
+      border-left: 3px solid var(--sc-primary);
       white-space: pre-wrap;
-      word-break: break-all;
+      word-break: break-word;
     }
-    #preview-bubble.empty {
-      opacity: 0.5;
-      font-style: italic;
-    }
+    #preview-bubble.empty { opacity: .5; font-style: italic; }
 
-    /* Right Panel */
-    #right-panel {
+    /* ── 우측 패널 ── */
+    #sc-right {
       flex: 1;
       display: flex;
       flex-direction: column;
       gap: 16px;
       min-width: 0;
     }
-
-    .msg-card {
+    #sc-msg-card {
       background: #fff;
-      border: 1.5px solid var(--border);
+      border: 1.5px solid var(--sc-border);
       border-radius: 14px;
       overflow: hidden;
       flex: 1;
       display: flex;
       flex-direction: column;
     }
-
-    .msg-hd {
+    #sc-msg-hd {
       display: flex;
       align-items: center;
       justify-content: space-between;
       padding: 16px 22px;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid var(--sc-border);
+      flex-shrink: 0;
     }
+    .sc-msg-hd-title { font-size: 14px; font-weight: 800; }
+    #sc-table-wrap   { overflow-y: auto; flex: 1; }
 
-    .msg-hd-title {
-      font-size: 14px;
-      font-weight: 800;
-    }
-
-    .msg-table {
+    /* ── 메시지 테이블 ── */
+    #sc-msg-table {
       width: 100%;
       border-collapse: collapse;
       font-size: 13px;
     }
-
-    .msg-table th {
+    #sc-msg-table th {
       font-size: 10px;
       font-weight: 700;
-      color: var(--text-muted);
+      color: var(--sc-muted);
       text-align: left;
       padding: 10px 18px;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid var(--sc-border);
       background: #fafbfc;
       position: sticky;
       top: 0;
       z-index: 10;
     }
-
-    .msg-row {
+    .sc-msg-row {
       border-bottom: 1px solid #f5f6f8;
-      transition: background .2s;
+      transition: background .15s;
       cursor: pointer;
     }
+    .sc-msg-row:last-child { border-bottom: none; }
+    .sc-msg-row:hover      { background: #fafbfc; }
+    .sc-msg-row.selected   { background: var(--sc-primary-light) !important; }
+    .sc-msg-row.inactive   { opacity: .6; background: #fcfcfc; }
+    .sc-msg-row td { padding: 13px 18px; vertical-align: top; }
 
-    .msg-row:last-child {
-      border-bottom: none;
-    }
-
-    .msg-row:hover {
-      background: #fafbfc;
-    }
-
-    .msg-row.selected {
-      background: var(--primary-light) !important;
-    }
-
-    .msg-row.inactive {
-      opacity: .6;
-      background: #fcfcfc;
-    }
-
-    .msg-row td {
-      padding: 13px 18px;
-      vertical-align: top;
-    }
-
-    .msg-key {
+    /* ── 키 뱃지 ── */
+    .sc-msg-key {
       font-size: 11px;
       font-weight: 700;
       font-family: monospace;
@@ -235,19 +196,16 @@
       padding: 2px 7px;
       border-radius: 4px;
       word-break: break-all;
+      display: inline-block;
     }
 
-    .msg-text {
-      font-size: 13px;
-      color: var(--text);
-      line-height: 1.5;
-    }
-
-    .msg-text-edit {
-      display: none;
+    /* ── 문구 텍스트 / 편집 textarea ── */
+    .sc-msg-text { font-size: 13px; color: var(--sc-text); line-height: 1.5; }
+    .sc-msg-edit {
+      display: none !important;
       width: 100%;
       padding: 7px 10px;
-      border: 1.5px solid var(--primary);
+      border: 1.5px solid var(--sc-primary);
       border-radius: 8px;
       font-size: 13px;
       outline: none;
@@ -255,74 +213,61 @@
       resize: vertical;
       min-height: 60px;
     }
+    .sc-msg-edit.editing { display: block !important; }
 
-    .msg-actions {
-      display: flex;
-      gap: 6px;
-      align-items: flex-start;
-    }
-
-    /* Tag Badges */
-    .tag {
+    /* ── 타입 태그 ── */
+    .sc-tag {
       display: inline-flex;
       padding: 2px 8px;
       border-radius: 4px;
       font-size: 10px;
       font-weight: 600;
     }
-    .tag-sys { background: #dbeafe; color: #1d4ed8; }
-    .tag-btn { background: #fef3c7; color: #92400e; }
-    .tag-err { background: #fee2e2; color: #b91c1c; }
-    .tag-greeting { background: #e8f9f1; color: #0d9e62; }
-    .tag-default { background: #f1f5f9; color: #475569; }
+    .sc-tag-sys      { background: #dbeafe; color: #1d4ed8; }
+    .sc-tag-btn      { background: #fef3c7; color: #92400e; }
+    .sc-tag-err      { background: #fee2e2; color: #b91c1c; }
+    .sc-tag-greeting { background: #e8f9f1; color: #0d9e62; }
+    .sc-tag-default  { background: #f1f5f9; color: #475569; }
 
-    /* Toggle Switch */
-    .switch {
+    /* ── 토글 스위치 ── */
+    .sc-switch {
       position: relative;
       display: inline-block;
       width: 34px;
       height: 20px;
+      flex-shrink: 0;
     }
-
-    .switch input {
-      opacity: 0;
-      width: 0;
-      height: 0;
+    .sc-switch input {
+      opacity: 0 !important;
+      width: 0 !important;
+      height: 0 !important;
+      position: absolute;
     }
-
-    .slider {
+    .sc-slider {
       position: absolute;
       cursor: pointer;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background-color: #ccc;
-      transition: .4s;
+      inset: 0;
+      background: #ccc;
       border-radius: 20px;
+      transition: .35s;
     }
-
-    .slider:before {
-      position: absolute;
+    .sc-slider::before {
       content: "";
-      height: 14px;
+      position: absolute;
       width: 14px;
+      height: 14px;
       left: 3px;
       bottom: 3px;
-      background-color: white;
-      transition: .4s;
+      background: #fff;
       border-radius: 50%;
+      transition: .35s;
     }
+    .sc-switch input:checked ~ .sc-slider          { background: var(--sc-primary); }
+    .sc-switch input:checked ~ .sc-slider::before  { transform: translateX(14px); }
 
-    input:checked + .slider {
-      background-color: var(--primary);
-    }
-
-    input:checked + .slider:before {
-      transform: translateX(14px);
-    }
-
-    .edit-btn {
+    /* ── 편집/저장 버튼 ── */
+    .sc-msg-actions { display: flex; gap: 6px; align-items: flex-start; }
+    .sc-edit-btn {
       background: #f4f6f9;
       border: none;
       border-radius: 6px;
@@ -330,53 +275,51 @@
       font-size: 11px;
       cursor: pointer;
       transition: background .12s;
+      white-space: nowrap;
     }
-
-    .edit-btn:hover {
-      background: #e8ecf0;
-    }
-
-    .save-inline-btn {
-      background: var(--primary);
+    .sc-edit-btn:hover { background: #e8ecf0; }
+    .sc-save-btn {
+      display: none;
+      background: var(--sc-primary);
       color: #fff;
       border: none;
       border-radius: 6px;
       padding: 5px 10px;
       font-size: 11px;
       cursor: pointer;
-      display: none;
+      white-space: nowrap;
     }
+    .sc-save-btn:hover { background: var(--sc-primary-dark); }
 
-    .btn-outline-custom {
+    /* ── 커스텀 버튼 ── */
+    .sc-btn-outline {
       background: #fff;
-      color: var(--text);
-      border: 1.5px solid var(--border);
+      color: var(--sc-text);
+      border: 1.5px solid var(--sc-border);
       border-radius: 8px;
       font-size: 13px;
       font-weight: 600;
-      padding: 8px 16px;
+      padding: 7px 14px;
+      cursor: pointer;
+      transition: all .15s;
     }
-    .btn-outline-custom:hover {
-      border-color: var(--primary);
-      color: var(--primary);
-    }
-
-    .btn-primary-custom {
-      background: var(--primary);
+    .sc-btn-outline:hover { border-color: var(--sc-primary); color: var(--sc-primary); }
+    .sc-btn-primary {
+      background: var(--sc-primary);
       color: #fff;
       border: none;
       border-radius: 8px;
       font-size: 13px;
       font-weight: 600;
-      padding: 8px 16px;
+      padding: 7px 14px;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
     }
-    .btn-primary-custom:hover {
-      background: var(--primary-dark);
-    }
+    .sc-btn-primary:hover { background: var(--sc-primary-dark); color: #fff; }
   </style>
-</head>
-<body>
-<section layout:fragment="content">
 
   <!-- 페이지 헤더 -->
   <div class="d-flex justify-content-between align-items-center mb-3">
@@ -385,9 +328,9 @@
       <small class="text-muted">시나리오 키 기반으로 챗봇 응답 문구를 관리합니다.</small>
     </div>
     <div class="d-flex gap-2">
-      <button class="btn btn-outline-custom btn-sm" onclick="exportAll()">📥 전체 내보내기</button>
-      <a href="/chatbot/scenarios/create" class="btn btn-primary-custom btn-sm">
-        <i class="bi bi-plus-lg me-1"></i>문구 추가
+      <button class="sc-btn-outline" onclick="exportAll()">📥 전체 내보내기</button>
+      <a href="/chatbot/scenarios/create" class="sc-btn-primary">
+        <i class="bi bi-plus-lg"></i>문구 추가
       </a>
     </div>
   </div>
@@ -395,40 +338,40 @@
   <div id="msg-wrap">
 
     <!-- ─── 좌측 패널 ─── -->
-    <div id="left-panel">
+    <div id="sc-left">
 
       <!-- 키워드 검색 -->
-      <div class="search-box">
+      <div id="sc-search-box">
         <span>🔍</span>
         <input type="text" id="search-q" placeholder="문구 키 또는 내용 검색...">
       </div>
 
       <!-- 카테고리 목록 -->
-      <div class="cat-card">
-        <div class="cat-hd">문구 카테고리</div>
-        <div id="cat-list">
+      <div id="sc-cat-card">
+        <div id="sc-cat-hd">문구 카테고리</div>
+        <div id="sc-cat-list">
           <!-- JS에서 렌더링 -->
         </div>
       </div>
 
       <!-- 선택 행 미리보기 -->
-      <div class="preview-card">
-        <div class="preview-title">💬 선택된 문구 미리보기</div>
-        <div class="preview-label">챗봇 UI 표시 예시</div>
+      <div id="sc-preview-card">
+        <div class="sc-preview-title">💬 선택된 문구 미리보기</div>
+        <div class="sc-preview-label">챗봇 UI 표시 예시</div>
         <div id="preview-bubble" class="empty">항목을 선택하면 미리보기가 표시됩니다.</div>
       </div>
 
-    </div><!-- /left-panel -->
+    </div><!-- /sc-left -->
 
     <!-- ─── 우측 패널 ─── -->
-    <div id="right-panel">
-      <div class="msg-card">
-        <div class="msg-hd">
-          <div class="msg-hd-title" id="cat-title">전체 문구</div>
-          <span id="msg-count" style="font-size:12px;color:var(--text-muted)">0개</span>
+    <div id="sc-right">
+      <div id="sc-msg-card">
+        <div id="sc-msg-hd">
+          <div class="sc-msg-hd-title" id="cat-title">전체 문구</div>
+          <span id="msg-count" style="font-size:12px;color:var(--sc-muted)">0개</span>
         </div>
-        <div style="overflow-y:auto;flex:1">
-          <table class="msg-table">
+        <div id="sc-table-wrap">
+          <table id="sc-msg-table">
             <thead>
               <tr>
                 <th style="width:40px">#</th>
@@ -445,7 +388,7 @@
           </table>
         </div>
       </div>
-    </div><!-- /right-panel -->
+    </div><!-- /sc-right -->
 
   </div>
 
@@ -463,10 +406,10 @@
 
   const ICONS = { 'ALL': '📋', '인사말': '👋', '시스템': '⚙️', '버튼': '🔘', '오류': '🚨', '배송': '🚚', '영양': '🥗', '기타': '💬' };
   const TYPE_BADGES = {
-    sys: '<span class="tag tag-sys">시스템</span>',
-    btn: '<span class="tag tag-btn">버튼</span>',
-    err: '<span class="tag tag-err">오류</span>',
-    greeting: '<span class="tag tag-greeting">인사말</span>'
+    sys:      '<span class="sc-tag sc-tag-sys">시스템</span>',
+    btn:      '<span class="sc-tag sc-tag-btn">버튼</span>',
+    err:      '<span class="sc-tag sc-tag-err">오류</span>',
+    greeting: '<span class="sc-tag sc-tag-greeting">인사말</span>'
   };
 
   /* ── 초기 로드 ── */
@@ -488,16 +431,16 @@
       counts[cat] = (counts[cat] || 0) + 1;
     });
 
-    const list = document.getElementById('cat-list');
+    const list = document.getElementById('sc-cat-list');
     list.innerHTML = '';
 
     function createCatItem(cat, label, count) {
       const div = document.createElement('div');
-      div.className = 'cat-item' + (cat === currentCategory ? ' active' : '');
+      div.className = 'sc-cat-item' + (cat === currentCategory ? ' active' : '');
       div.innerHTML = `
-        <span class="cat-icon">${ICONS[label] || ICONS['기타']}</span>
-        <span class="cat-label">${label}</span>
-        <span class="cat-count">${count}</span>
+        <span class="sc-cat-icon">${ICONS[label] || ICONS['기타']}</span>
+        <span class="sc-cat-label">${label}</span>
+        <span class="sc-cat-count">${count}</span>
       `;
       div.onclick = () => {
         currentCategory = cat;
@@ -540,28 +483,28 @@
     }
     tbody.innerHTML = list.map((s, i) => {
       const isActive = s.status === 'active';
-      const typeHtml = TYPE_BADGES[s.type] || `<span class="tag tag-default">${escHtml(s.type || '일반')}</span>`;
-      const rowCls = 'msg-row' + (!isActive ? ' inactive' : '') + (selectedId === s.id ? ' selected' : '');
-      
+      const typeHtml = TYPE_BADGES[s.type] || `<span class="sc-tag sc-tag-default">${escHtml(s.type || '일반')}</span>`;
+      const rowCls   = 'sc-msg-row' + (!isActive ? ' inactive' : '') + (selectedId === s.id ? ' selected' : '');
+
       return `
       <tr id="row-${s.id}" class="${rowCls}" onclick="selectRow(${s.id})">
-        <td style="color:var(--text-muted);font-size:11px">${i + 1}</td>
-        <td><span class="msg-key">${escHtml(s.scenarioKey || '')}</span></td>
+        <td style="color:var(--sc-muted);font-size:11px">${i + 1}</td>
+        <td><span class="sc-msg-key">${escHtml(s.scenarioKey || '')}</span></td>
         <td>${typeHtml}</td>
         <td onclick="event.stopPropagation()">
-          <label class="switch">
+          <label class="sc-switch">
             <input type="checkbox" ${isActive ? 'checked' : ''} onchange="toggleStatus(${s.id}, '${s.status}')">
-            <span class="slider"></span>
+            <span class="sc-slider"></span>
           </label>
         </td>
         <td>
-          <div class="msg-text" id="view-${s.id}">${escHtml(s.content || '')}</div>
-          <textarea class="msg-text-edit" id="edit-${s.id}" rows="3">${escHtml(s.content || '')}</textarea>
+          <div class="sc-msg-text" id="view-${s.id}">${escHtml(s.content || '')}</div>
+          <textarea class="sc-msg-edit" id="edit-${s.id}" rows="3">${escHtml(s.content || '')}</textarea>
         </td>
         <td>
-          <div class="msg-actions">
-            <button class="edit-btn" id="btn-edit-${s.id}" onclick="event.stopPropagation();startEdit(${s.id})">✏️ 편집</button>
-            <button class="save-inline-btn" id="btn-save-${s.id}" onclick="event.stopPropagation();saveInline(${s.id})">저장</button>
+          <div class="sc-msg-actions">
+            <button class="sc-edit-btn" id="btn-edit-${s.id}" onclick="event.stopPropagation();startEdit(${s.id})">✏️ 편집</button>
+            <button class="sc-save-btn" id="btn-save-${s.id}" onclick="event.stopPropagation();saveInline(${s.id})">저장</button>
           </div>
         </td>
       </tr>`;
@@ -571,7 +514,7 @@
   /* ── 행 선택 → 미리보기 ── */
   window.selectRow = function (id) {
     selectedId = id;
-    document.querySelectorAll('.msg-row').forEach(r => r.classList.remove('selected'));
+    document.querySelectorAll('.sc-msg-row').forEach(r => r.classList.remove('selected'));
     const row = document.getElementById('row-' + id);
     if (row) row.classList.add('selected');
     
@@ -589,9 +532,9 @@
   /* ── 인라인 편집 ── */
   window.startEdit = function (id) {
     document.getElementById('view-' + id).style.display = 'none';
-    document.getElementById('edit-' + id).style.display = 'block';
+    document.getElementById('edit-' + id).classList.add('editing');
     document.getElementById('btn-edit-' + id).style.display = 'none';
-    document.getElementById('btn-save-' + id).style.display = 'block';
+    document.getElementById('btn-save-' + id).style.display = 'inline-block';
     document.getElementById('edit-' + id).focus();
   };
 
@@ -601,7 +544,7 @@
       showToast('문구 내용을 입력해주세요.', true);
       return;
     }
-    
+
     fetch(`/api/admin/chatbot/scenarios/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },

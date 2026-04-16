@@ -26,6 +26,18 @@ public class ChatbotMessageService {
         return chatbotMessageRepository.findAllBySessionIdOrderByCreatedAtAsc(sessionId);
     }
 
+    /** 세션 목록에 대한 마지막 메시지 배치 조회 (sessionId → ChatbotMessage 맵) */
+    public java.util.Map<String, ChatbotMessage> getLastMessageMapBySessionIds(List<String> sessionIds) {
+        if (sessionIds == null || sessionIds.isEmpty()) return java.util.Collections.emptyMap();
+        return chatbotMessageRepository.findLastMessagesBySessionIds(sessionIds)
+                .stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        ChatbotMessage::getSessionId,
+                        m -> m,
+                        (a, b) -> a
+                ));
+    }
+
     public Page<ChatbotMessage> getMessages(Specification<ChatbotMessage> spec, Pageable pageable) {
         return chatbotMessageRepository.findAll(spec, pageable);
     }

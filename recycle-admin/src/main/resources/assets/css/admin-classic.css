@@ -1131,19 +1131,6 @@ body.admin-classic {
   background: var(--bg-table-hover);
 }
 
-/* 링크 스타일 */
-.admin-classic a {
-  color: var(--primary-color);
-}
-
-.admin-classic a:hover {
-  color: #1a5276;
-}
-
-[data-theme="dark"] .admin-classic a:hover {
-  color: #7fb3e0;
-}
-
 /* 유틸리티 */
 .text-center { text-align: center; }
 .text-right { text-align: right; }

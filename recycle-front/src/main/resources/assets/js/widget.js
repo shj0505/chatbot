@@ -54,6 +54,17 @@
         }
       }
     });
+
+    // 자식 iframe으로부터의 메시지 수신 (위젯 닫기 등)
+    window.addEventListener('message', function (e) {
+      if (e.data && e.data.type === 'closeChatWidget') {
+        if (chatWindow) chatWindow.style.display = 'none';
+        if (chatBtn) {
+          chatBtn.innerHTML = '💬';
+          chatBtn.style.background = '#1DB97A';
+        }
+      }
+    });
   }
 
   if (document.readyState === 'loading') {

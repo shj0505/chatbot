@@ -49,8 +49,16 @@ public class ChatbotConversationController {
             @RequestParam(required = false) String q) {
 
         PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
-        return chatbotSessionService.getSessions(buildSpec(startDate, endDate, intentCode, status, q), pageable)
-                .map(ChatbotSessionResponse::new);
+        Page<ChatbotSession> sessions = chatbotSessionService.getSessions(
+                buildSpec(startDate, endDate, intentCode, status, q), pageable);
+
+        // 마지막 메시지 배치 조회 (N+1 방지)
+        List<String> sessionIds = sessions.stream()
+                .map(ChatbotSession::getSessionId)
+                .collect(Collectors.toList());
+        Map<String, ChatbotMessage> lastMsgMap = chatbotMessageService.getLastMessageMapBySessionIds(sessionIds);
+
+        return sessions.map(s -> new ChatbotSessionResponse(s, lastMsgMap.get(s.getSessionId())));
     }
 
     /**

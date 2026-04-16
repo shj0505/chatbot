@@ -40,19 +40,19 @@ public class ChatController {
      * chat.html 진입 시 greeting.head(인사말)와 greeting.closing(하단 고정 멘트)를 함께 반환합니다.
      */
     @GetMapping("/greeting")
-    @Operation(summary = "인사말 조회", description = "인사말(message)과 채팅창 하단 고정 멘트(closingMessage)를 반환합니다.")
-    public Map<String, String> greeting() {
-        return chatService.getGreetingData();
+    @Operation(summary = "인사말 조회", description = "인사말(message)과 채팅창 하단 고정 멘트(closingMessage)를 반환합니다. sessionId를 전달하면 새 세션의 첫 메시지로 저장됩니다.")
+    public Map<String, String> greeting(@RequestParam(required = false) String sessionId) {
+        return chatService.getGreetingData(sessionId);
     }
 
     /**
      * 대화 종료 메시지 조회.
-     * 종료 버튼 클릭 시 farewell.message 시나리오를 반환합니다.
+     * 종료 버튼 클릭 시 farewell.message 시나리오를 반환하고 세션을 EXPIRED 처리합니다.
      */
     @GetMapping("/farewell")
-    @Operation(summary = "대화 종료 메시지 조회", description = "대화 종료 시 표시할 farewell 메시지를 반환합니다.")
-    public Map<String, String> farewell() {
-        return chatService.getFarewellData();
+    @Operation(summary = "대화 종료 메시지 조회", description = "대화 종료 시 표시할 farewell 메시지를 반환합니다. sessionId를 전달하면 종료 메시지가 저장되고 세션이 EXPIRED 처리됩니다.")
+    public Map<String, String> farewell(@RequestParam(required = false) String sessionId) {
+        return chatService.getFarewellData(sessionId);
     }
 
     /**

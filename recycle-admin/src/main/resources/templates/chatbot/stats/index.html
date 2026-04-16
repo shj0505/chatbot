@@ -3,23 +3,25 @@
       layout:decorate="~{layout/layout}">
 <head>
   <title th:text="#{uri.admin.chatbot.stats}">통계 대시보드</title>
-  <style>
-    .kpi-card { border-left: 4px solid; }
-    .kpi-card.sessions  { border-color: #1DB97A; }
-    .kpi-card.confidence{ border-color: #0d6efd; }
-    .kpi-card.response  { border-color: #fd7e14; }
-    .kpi-val { font-size: 2rem; font-weight: 700; line-height: 1; }
-    .kpi-label { font-size: .75rem; color: #6c757d; text-transform: uppercase; letter-spacing: .05em; }
-    .section-title { font-size: .9rem; font-weight: 600; color: #495057; margin-bottom: 12px; }
-    #chart-hourly { max-height: 220px; }
-    .tbl-stats th { font-size: .78rem; font-weight: 600; }
-    .tbl-stats td { font-size: .82rem; }
-    .progress { height: 6px; }
-    .badge-status { font-size: .7rem; }
-  </style>
 </head>
 <body>
 <section layout:fragment="content">
+
+  <!-- ── 통계 대시보드 전용 CSS (head th:replace 우회 — body 내 삽입) ── -->
+  <style>
+    .kpi-card           { border-left: 4px solid transparent; }
+    .kpi-card.sessions  { border-color: #1DB97A; }
+    .kpi-card.confidence{ border-color: #0d6efd; }
+    .kpi-card.response  { border-color: #fd7e14; }
+    .kpi-val   { font-size: 2rem; font-weight: 700; line-height: 1; }
+    .kpi-label { font-size: .75rem; color: #6c757d; text-transform: uppercase; letter-spacing: .05em; }
+    .section-title { font-size: .9rem; font-weight: 600; color: #495057; margin-bottom: 0; }
+    #chart-hourly { max-height: 220px; }
+    .tbl-stats th { font-size: .78rem; font-weight: 600; }
+    .tbl-stats td { font-size: .82rem; }
+    .progress     { height: 6px; }
+    .badge-status { font-size: .7rem; }
+  </style>
 
   <!-- ── 실시간 KPI 카드 ────────────────────────────── -->
   <div class="row g-3 mb-4">
@@ -215,13 +217,6 @@
 (function () {
   let dauChart = null;
 
-  /* ── 페이지 진입 시 ── */
-  (function init() {
-    loadRealtimeStats();
-    setRange(7);
-    loadPeriodStats();
-  })();
-
   /* ── 실시간 지표 (KPI + 시간대별 + 오류) ── */
   async function loadRealtimeStats() {
     const [kpi, hourly, errors] = await Promise.all([
@@ -408,6 +403,11 @@
   function esc(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
   function toDateStr(d) { return d.toISOString().substring(0, 10); }
   function fmtDt(iso) { return iso ? String(iso).substring(0, 16).replace('T', ' ') : ''; }
+
+  /* ── 페이지 진입 시 ── */
+  loadRealtimeStats();
+  setRange(7);
+  loadPeriodStats();
 })();
 </script>
 </section>

@@ -101,14 +101,6 @@ public class ChatbotDataInitializer implements ApplicationRunner {
                 "- 🥗 **오늘의 식단 확인** — 식단 일기를 조회합니다\n" +
                 "- 💊 **영양 상담** — 맞춤 영양 가이드를 안내합니다\n\n");
 
-        createOrUpdateScenario("diet.tail", "시스템", "sys",
-                "\n\n풀무원 디자인밀과 함께 균형 잡힌 하루를 만들어 보세요! 😊\n" +
-                "식단 일기를 매일 기록하시면 맞춤 영양 분석도 받아보실 수 있습니다.");
-
-        createOrUpdateScenario("nutrition.tail", "시스템", "sys",
-                "\n\n풀무원 디자인밀의 균형 식단 서비스와 함께라면 더 쉽게 실천할 수 있어요.\n" +
-                "식단 일기를 꾸준히 기록하시면 맞춤 분석도 받아보실 수 있습니다. 😊");
-
         createOrUpdateScenario("greeting.closing", "인사말", "greeting",
                 "더 궁금한 점이 있으시면 언제든지 말씀해 주세요! 😊");
 

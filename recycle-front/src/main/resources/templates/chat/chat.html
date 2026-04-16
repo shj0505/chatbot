@@ -509,6 +509,7 @@
     const PII_PATTERN = /\d{6}-[1-4]\d{6}/;
 
     let currentSessionId = null;
+    let isExiting = false;
 
     // ── 초기화 ──
     $(function () {
@@ -575,7 +576,8 @@
 
     // ── 인사말 ──
     function loadGreeting() {
-      fetch(CHAT_API_BASE + '/api/chat/greeting')
+      const params = currentSessionId ? '?sessionId=' + encodeURIComponent(currentSessionId) : '';
+      fetch(CHAT_API_BASE + '/api/chat/greeting' + params)
         .then(function(res) {
           if (!res.ok) throw new Error('greeting API ' + res.status);
           return res.json();
@@ -801,11 +803,21 @@
       if (isExiting) return;
       isExiting = true;
       $('#chat-input, #btn-send').prop('disabled', true);
-      fetch(CHAT_API_BASE + '/api/chat/farewell').then(r => r.json()).then(data => {
+
+      const exitAction = () => {
+        if (window.self !== window.top) {
+          window.parent.postMessage({ type: 'closeChatWidget' }, '*');
+        } else {
+          location.href = '/';
+        }
+      };
+
+      const farewellParams = currentSessionId ? '?sessionId=' + encodeURIComponent(currentSessionId) : '';
+      fetch(CHAT_API_BASE + '/api/chat/farewell' + farewellParams).then(r => r.json()).then(data => {
         if (data.message) appendAiBubble(data.message);
         scrollToBottom();
-        setTimeout(() => history.back(), 1200);
-      }).catch(() => history.back());
+        setTimeout(exitAction, 1200);
+      }).catch(exitAction);
     }
 
     function buildDietCard(data, slots, msgId) {

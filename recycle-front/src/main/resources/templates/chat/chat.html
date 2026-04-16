@@ -563,7 +563,7 @@
               } else if (msg.actionType === 'AUTO_EXECUTE') {
                 appendPlaceholderCard('order', '주문 카드 리스트');
               } else if (msg.actionType === 'CONFIRM_EXECUTE') {
-                appendPlaceholderCard('confirm', '배송변경 확인 카드');
+                buildDeliveryCard(msg, msg.isExecuted);
               }
             }
           });
@@ -735,7 +735,7 @@
               appendPlaceholderCard('order', '주문 카드 리스트');
               break;
             case 'CONFIRM_EXECUTE':
-              appendPlaceholderCard('confirm', '배송변경 확인 카드');
+              buildDeliveryCard(resp, false);
               break;
           }
           scrollToBottom();
@@ -820,6 +820,89 @@
         scrollToBottom();
         setTimeout(exitAction, 1200);
       }).catch(exitAction);
+    }
+
+    function buildDeliveryCard(data, isExecuted) {
+      const messageId = data.messageId;
+      const confirmMsg = data.confirmMessage || '배송일을 변경할까요?';
+      const slots = data.slots || {};
+      const targetDate = slots.targetDate;
+      const pickerId = 'fp-' + messageId;
+
+      const $row = $('<div class="msg-row ai-row">');
+      const $avatar = $('<div class="ai-avatar">').text('AI');
+      const $card = $('<div class="confirm-card-wrap">');
+
+      // 헤더: confirmMessage 출력
+      $card.append($('<div class="confirm-header">').append($('<span>').text(confirmMsg)));
+
+      // 바디: slots 시각화
+      const $body = $('<div class="confirm-body">');
+      if (targetDate) {
+        $body.append($('<div class="date-info">').html(
+          '<span class="label">변경 날짜</span><span class="value">' + targetDate + '</span>'));
+      } else {
+        // targetDate 미확정 → Flatpickr 날짜 선택
+        $body.append($('<div class="date-info">').html(
+          '<span class="label">날짜 선택</span>' +
+          '<input type="text" id="' + pickerId + '" class="date-picker-input" placeholder="날짜를 선택하세요" readonly>'));
+      }
+      $card.append($body);
+
+      // 푸터: 상태 분기
+      const $footer = $('<div class="confirm-footer">');
+      if (isExecuted) {
+        $footer.append($('<div class="success-badge">').html('✅ 변경 완료'));
+      } else {
+        const $buttons = $('<div class="action-buttons">');
+        const $cancel = $('<button class="btn-cancel">').text('취소');
+        const $confirm = $('<button class="btn-confirm">').text('변경 실행');
+
+        $cancel.on('click', function () {
+          $buttons.find('button').prop('disabled', true);
+          $footer.html('<span class="cancel-label">취소되었습니다.</span>');
+        });
+
+        $confirm.on('click', function () {
+          let selectedDate = targetDate;
+          if (!targetDate) {
+            selectedDate = $('#' + pickerId).val();
+            if (!selectedDate) {
+              alert('날짜를 선택해 주세요.');
+              return;
+            }
+          }
+          $buttons.find('button').prop('disabled', true);
+
+          const body = { messageId: messageId };
+          if (!targetDate) body.selectedDate = selectedDate;
+
+          fetch(CHAT_API_BASE + '/api/chat/action/confirm', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+          })
+            .then(function (r) { return r.json(); })
+            .then(function () {
+              $footer.html('<div class="success-badge">✅ 변경 완료</div>');
+            })
+            .catch(function (err) {
+              console.error('confirm error:', err);
+              $buttons.find('button').prop('disabled', false);
+            });
+        });
+
+        $buttons.append($cancel).append($confirm);
+        $footer.append($buttons);
+      }
+      $card.append($footer);
+      $row.append($avatar).append($card);
+      $('#chat-messages').append($row);
+
+      // Flatpickr 초기화 (targetDate 미확정 + 미완료 상태에만)
+      if (!targetDate && !isExecuted) {
+        flatpickr('#' + pickerId, { minDate: 'today', dateFormat: 'Y-m-d' });
+      }
     }
 
     function buildDietCard(data, slots, msgId) {

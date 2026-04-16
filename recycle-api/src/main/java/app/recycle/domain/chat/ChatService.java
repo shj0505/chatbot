@@ -27,6 +27,7 @@ import reactor.core.scheduler.Schedulers;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -187,6 +188,12 @@ public class ChatService {
                                 apiCallContext[0], "EXECUTE",
                                 apiCallData[0], apiCallData[1], statusCode, apiElapsed[0]);
                     }
+                    // CONFIRM_EXECUTE 1단계: CONFIRM 로그 저장 (API 호출 없음)
+                    if ("CONFIRM_EXECUTE".equals(actionType) && agentResp.getApiAction() != null) {
+                        saveActionLog(sessionId, saved != null ? saved.getId() : null,
+                                agentResp.getApiAction().getApiCode(), "CONFIRM",
+                                agentResp.getSlots(), null, 200, 0);
+                    }
                 }));
 
         return Flux.concat(Flux.just(metaEvent), Flux.just(sse("action", actionJson)), doneFlux);
@@ -227,17 +234,74 @@ public class ChatService {
         return messageService.getMessagesBySession(sessionId).stream()
                 .map(msg -> {
                     Map<String, Object> apiResponse = null;
-                    if (("DATA_TRANSFORM".equals(msg.getActionType()) || "AUTO_EXECUTE".equals(msg.getActionType()))
-                            && msg.getId() != null) {
-                        apiResponse = actionLogService.getActionLogsByMessage(msg.getId()).stream()
-                                .filter(log -> "EXECUTE".equals(log.getActionStep()))
-                                .findFirst()
-                                .map(ChatbotActionLog::getResponseData)
-                                .orElse(null);
+                    boolean isExecuted = false;
+                    if (msg.getId() != null) {
+                        List<ChatbotActionLog> logs = actionLogService.getActionLogsByMessage(msg.getId());
+                        if ("DATA_TRANSFORM".equals(msg.getActionType()) || "AUTO_EXECUTE".equals(msg.getActionType())) {
+                            apiResponse = logs.stream()
+                                    .filter(log -> "EXECUTE".equals(log.getActionStep()))
+                                    .findFirst()
+                                    .map(ChatbotActionLog::getResponseData)
+                                    .orElse(null);
+                        } else if ("CONFIRM_EXECUTE".equals(msg.getActionType())) {
+                            isExecuted = logs.stream()
+                                    .anyMatch(log -> "EXECUTE".equals(log.getActionStep()));
+                        }
                     }
-                    return ChatMessageResponse.from(msg, apiResponse);
+                    return ChatMessageResponse.from(msg, apiResponse, isExecuted);
                 })
                 .toList();
+    }
+
+    /**
+     * CONFIRM_EXECUTE 2단계: 사용자 승인 후 비즈니스 API 호출.
+     * - messageId로 DB에서 slots 조회 (FE에서 파라미터 재전송 없음, 보안 설계)
+     * - slots.targetDate가 null인 경우에만 FE 선택값(selectedDate) 사용
+     * - EXECUTE action log 저장, 중복 실행 방지
+     */
+    public Map<String, Object> executeConfirmAction(String messageId, String selectedDate) {
+        ChatbotMessage msg = messageService.getMessageByMessageId(messageId)
+                .orElseThrow(() -> new IllegalArgumentException("Message not found: " + messageId));
+
+        List<ChatbotActionLog> logs = actionLogService.getActionLogsByMessage(msg.getId());
+
+        // 중복 실행 방지
+        boolean alreadyExecuted = logs.stream()
+                .anyMatch(log -> "EXECUTE".equals(log.getActionStep()));
+        if (alreadyExecuted) {
+            return Map.of("status", "already_executed");
+        }
+
+        // CONFIRM 로그에서 apiCode 조회
+        String apiCode = logs.stream()
+                .filter(l -> "CONFIRM".equals(l.getActionStep()))
+                .findFirst()
+                .map(ChatbotActionLog::getApiCode)
+                .orElse("change_delivery_date");
+
+        // 파라미터 구성: DB slots 우선, targetDate null이면 FE 선택값 사용
+        Map<String, Object> params = msg.getSlots() != null
+                ? new HashMap<>(msg.getSlots()) : new HashMap<>();
+        if (params.get("targetDate") == null && selectedDate != null) {
+            params.put("targetDate", selectedDate);
+        }
+
+        long start = System.currentTimeMillis();
+        Map<String, Object> apiResult;
+        int statusCode = 200;
+        try {
+            apiResult = mockBusinessApiService.call(apiCode, params);
+        } catch (Exception e) {
+            log.warn("executeConfirmAction API call failed: apiCode={}, error={}", apiCode, e.getMessage());
+            statusCode = 500;
+            apiResult = Map.of("status", "error", "message", e.getMessage());
+        }
+        int elapsed = (int) (System.currentTimeMillis() - start);
+
+        saveActionLog(msg.getSessionId(), msg.getId(), apiCode, "EXECUTE",
+                params, apiResult, statusCode, elapsed);
+
+        return apiResult;
     }
 
     /**

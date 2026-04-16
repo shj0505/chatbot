@@ -22,6 +22,10 @@ public class ChatbotMessageService {
         return chatbotMessageRepository.findById(id);
     }
 
+    public Optional<ChatbotMessage> getMessageByMessageId(String messageId) {
+        return chatbotMessageRepository.findByMessageId(messageId);
+    }
+
     public List<ChatbotMessage> getMessagesBySession(String sessionId) {
         return chatbotMessageRepository.findAllBySessionIdOrderByCreatedAtAsc(sessionId);
     }

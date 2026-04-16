@@ -64,4 +64,17 @@ public class ChatController {
     public List<ChatMessageResponse> sessionMessages(@PathVariable String sessionId) {
         return chatService.getSessionMessages(sessionId);
     }
+
+    /**
+     * CONFIRM_EXECUTE 2단계 실행.
+     * messageId만 전달하여 DB에 저장된 slots 기반으로 비즈니스 API를 호출합니다.
+     * slots.targetDate가 null인 경우 FE Flatpickr 선택값(selectedDate)을 사용합니다.
+     */
+    @PostMapping("/action/confirm")
+    @Operation(summary = "배송 변경 실행", description = "CONFIRM_EXECUTE 2단계: messageId 기반으로 배송 변경 API를 호출합니다.")
+    public Map<String, Object> confirmAction(@RequestBody Map<String, String> request) {
+        String messageId = request.get("messageId");
+        String selectedDate = request.get("selectedDate");
+        return chatService.executeConfirmAction(messageId, selectedDate);
+    }
 }

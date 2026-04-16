@@ -16,9 +16,10 @@ public class ChatMessageResponse {
     private final java.util.Map<String, Object> slots;
     private final java.util.Map<String, Object> apiResponse;
     private final String confirmMessage;
+    private final boolean isExecuted;
     private final LocalDateTime createdAt;
 
-    private ChatMessageResponse(ChatbotMessage msg, java.util.Map<String, Object> apiResponse) {
+    private ChatMessageResponse(ChatbotMessage msg, java.util.Map<String, Object> apiResponse, boolean isExecuted) {
         this.messageId = msg.getMessageId();
         this.role = msg.getRole();
         this.content = msg.getContent();
@@ -27,14 +28,19 @@ public class ChatMessageResponse {
         this.slots = msg.getSlots();
         this.apiResponse = apiResponse;
         this.confirmMessage = msg.getConfirmMessage();
+        this.isExecuted = isExecuted;
         this.createdAt = msg.getCreatedAt();
     }
 
     public static ChatMessageResponse from(ChatbotMessage msg) {
-        return new ChatMessageResponse(msg, null);
+        return new ChatMessageResponse(msg, null, false);
     }
 
     public static ChatMessageResponse from(ChatbotMessage msg, java.util.Map<String, Object> apiResponse) {
-        return new ChatMessageResponse(msg, apiResponse);
+        return new ChatMessageResponse(msg, apiResponse, false);
+    }
+
+    public static ChatMessageResponse from(ChatbotMessage msg, java.util.Map<String, Object> apiResponse, boolean isExecuted) {
+        return new ChatMessageResponse(msg, apiResponse, isExecuted);
     }
 }

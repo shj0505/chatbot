@@ -26,13 +26,13 @@ public class ChatbotRoutingRule extends AuditEntity {
     @Comment("인텐트 코드")
     private String intentCode;
 
-    @Column(name = "target_type", length = 50)
-    @Comment("에이전트 유형 (MOCK / WEBHOOK)")
-    private String targetType;
+    @Column(name = "agent_code", length = 50)
+    @Comment("AI Agent 코드 (예: MOCK_AGENT, NUTRITION_AGENT)")
+    private String agentCode;
 
-    @Column(name = "target_endpoint", length = 200)
-    @Comment("에이전트 엔드포인트 (POC: MOCK, 운영: URL)")
-    private String targetEndpoint;
+    @Column(name = "agent_endpoint", length = 200)
+    @Comment("AI Agent 엔드포인트 (POC: Mock URL, 운영: 실제 URL)")
+    private String agentEndpoint;
 
     @Column(name = "priority")
     @Comment("우선순위 (낮을수록 우선)")

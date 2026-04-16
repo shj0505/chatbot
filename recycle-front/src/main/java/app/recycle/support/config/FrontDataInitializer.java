@@ -21,6 +21,7 @@ public class FrontDataInitializer implements ApplicationRunner {
     @Transactional
     public void run(ApplicationArguments args) {
         initUriFront();
+        initChatUri();
         log.info("Front data initialization completed.");
     }
 
@@ -46,6 +47,15 @@ public class FrontDataInitializer implements ApplicationRunner {
         saveURI(AppType.FRONT, FRONT + ".user.info", FRONT, order++, "정보수정", "/user/info", false, "정보수정");
 
         log.info("Created FRONT URI menu structure");
+    }
+
+    private void initChatUri() {
+        if (uriRepository.findById("uri.front.chat").isPresent()) {
+            return;
+        }
+        // 플로팅 위젯 경유 진입 — 내비게이션에 노출하지 않음 (showOnNavi: false)
+        saveURI(AppType.FRONT, "uri.front.chat", "uri.front", 10, "AI 상담", "/chat", false, "AI 상담");
+        log.info("Created uri.front.chat");
     }
 
     private void saveURI(AppType appType, String id, String parentId, int orderNo,

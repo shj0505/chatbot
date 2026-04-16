@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mvn spring-boot:run)",
+      "Bash(echo \"PID=$!\")",
+      "Bash(cmd /c \"where mvn 2>nul\")",
+      "Read(//c/ProgramData/**)",
+      "Bash(\"/c/Program Files/JetBrains/IntelliJ IDEA 2026.1/plugins/maven/lib/maven3/bin/mvn\" spring-boot:run)",
+      "Bash(netstat -ano)",
+      "Bash(tasklist *)"
+    ]
+  }
+}

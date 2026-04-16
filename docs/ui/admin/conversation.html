@@ -123,16 +123,6 @@
             text-align: center
         }
 
-        .nav-badge {
-            margin-left: auto;
-            background: rgba(255, 255, 255, .15);
-            color: #fff;
-            font-size: 10px;
-            font-weight: 700;
-            padding: 2px 7px;
-            border-radius: 10px
-        }
-
         .sidebar-footer {
             margin-top: auto;
             padding: 16px;
@@ -361,19 +351,14 @@
             color: #7c3aed
         }
 
-        .chip-resolved {
+        .chip-active {
             background: #e8f9f1;
             color: var(--primary-dark)
         }
 
-        .chip-escalated {
-            background: #fce4ec;
-            color: #c62828
-        }
-
-        .chip-pending {
-            background: #fff3e0;
-            color: #e65100
+        .chip-expired {
+            background: #f5f6f8;
+            color: var(--text-muted)
         }
 
         .conv-panel {
@@ -497,15 +482,31 @@
             text-align: left
         }
 
-        .msg-intent-tag {
+        .msg-meta-tags {
+            display: flex;
+            gap: 4px;
+            flex-wrap: wrap;
+            margin-top: 5px
+        }
+
+        .msg-tag {
             display: inline-block;
             padding: 2px 8px;
             border-radius: 6px;
             font-size: 10px;
             font-weight: 600;
             background: #e8f0fe;
-            color: #1565c0;
-            margin-top: 5px
+            color: #1565c0
+        }
+
+        .msg-tag.action {
+            background: #fff3e0;
+            color: #e65100
+        }
+
+        .msg-tag.status-error {
+            background: #fce4ec;
+            color: #c62828
         }
 
         .sys-event {
@@ -520,63 +521,6 @@
             color: var(--text-muted);
             border-radius: 20px;
             font-size: 11px
-        }
-
-        .sys-event-badge.action {
-            background: #e8f9f1;
-            color: var(--primary-dark)
-        }
-
-        .sys-event-badge.escalate {
-            background: #fce4ec;
-            color: #c62828
-        }
-
-        .conv-footer {
-            padding: 12px 20px;
-            background: #fff;
-            border-top: 1px solid var(--border);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-shrink: 0
-        }
-
-        .csat-stars {
-            display: flex;
-            gap: 4px
-        }
-
-        .star {
-            font-size: 18px;
-            cursor: pointer;
-            color: #d0d7de;
-            transition: color .15s
-        }
-
-        .star.filled {
-            color: #ffa726
-        }
-
-        .csat-label {
-            font-size: 11px;
-            color: var(--text-muted);
-            margin-top: 2px
-        }
-
-        .note-input {
-            flex: 1;
-            margin: 0 14px;
-            padding: 8px 12px;
-            border: 1.5px solid var(--border);
-            border-radius: 8px;
-            font-size: 12px;
-            font-family: 'Noto Sans KR', sans-serif;
-            outline: none
-        }
-
-        .note-input:focus {
-            border-color: var(--primary)
         }
 
         .toast {
@@ -630,7 +574,6 @@
                 <div class="topbar-title">💬 대화 내역</div>
                 <div class="topbar-right">
                     <button class="btn btn-outline btn-sm" onclick="exportConvs()">📥 CSV 내보내기</button>
-                    <button class="btn btn-primary btn-sm" onclick="showToast('실시간 모드 활성화')">🔴 실시간 모니터링</button>
                 </div>
             </div>
 
@@ -649,9 +592,8 @@
                             </select>
                             <select class="filter-select" id="filter-status" onchange="filterSessions()">
                                 <option value="">전체 상태</option>
-                                <option value="resolved">해결됨</option>
-                                <option value="escalated">이관됨</option>
-                                <option value="pending">진행중</option>
+                                <option value="ACTIVE">진행중 (ACTIVE)</option>
+                                <option value="EXPIRED">종료됨 (EXPIRED)</option>
                             </select>
                         </div>
                     </div>
@@ -680,21 +622,45 @@
         let selectedSession = null;
 
         async function init() {
-            try {
-                const res = await fetch('data/conversations.json');
-                SESSIONS = await res.json();
-            } catch (e) {
-                console.warn('conversations.json 로드 실패', e);
-            }
+            // Mock data for POC - In real app, this would be an API call
+            SESSIONS = [
+                {
+                    id: "sess_20240416_001",
+                    userId: "user_8823",
+                    status: "ACTIVE",
+                    agent: "Nutrition",
+                    startTime: "10:20:05",
+                    endTime: null,
+                    duration: "5분",
+                    messages: [
+                        { role: "user", text: "요즘 기운이 없는데 어떤 식단이 좋을까요?", time: "10:20:05" },
+                        { role: "assistant", text: "기운이 없으실 때는 고단백 식단과 비타민 B가 풍부한 영양 식단을 추천해 드립니다. 저희 디자인밀의 '활력 보충 세트'는 어떠신가요?", time: "10:20:12", intent: "NUTRITION_CONSULT", conf: 98, action: "PASS_THROUGH", status: "SUCCESS" }
+                    ]
+                },
+                {
+                    id: "sess_20240416_002",
+                    userId: "user_1204",
+                    status: "EXPIRED",
+                    agent: "CS",
+                    startTime: "09:15:30",
+                    endTime: "09:22:10",
+                    duration: "7분",
+                    messages: [
+                        { role: "user", text: "배송지를 변경하고 싶어요.", time: "09:15:30" },
+                        { role: "assistant", text: "배송지 변경을 도와드리겠습니다. 어느 주문의 배송지를 변경할까요?", time: "09:15:45", intent: "DELIVERY_CHANGE", conf: 95, action: "CONFIRM_EXECUTE", status: "SUCCESS" },
+                        { role: "system", text: "사용자가 배송지 변경을 승인함", time: "09:21:00" },
+                        { role: "assistant", text: "배송지가 정상적으로 변경되었습니다.", time: "09:21:05", intent: "DELIVERY_CHANGE", conf: 100, action: "AUTO_EXECUTE", status: "SUCCESS" }
+                    ]
+                }
+            ];
+            
             filterSessions();
-            if (SESSIONS.length) openSession(0);
         }
 
         function statusChipHtml(status) {
             const map = {
-                resolved: ['chip-resolved', '해결됨'],
-                escalated: ['chip-escalated', '이관됨'],
-                pending: ['chip-pending', '진행중']
+                ACTIVE: ['chip-active', '진행중'],
+                EXPIRED: ['chip-expired', '종료됨']
             };
             const [cls, label] = map[status] || ['', status];
             return `<span class="chip ${cls}">${label}</span>`;
@@ -716,8 +682,7 @@
             const statusF = document.getElementById('filter-status').value;
             const filtered = SESSIONS.filter(s => {
                 const matchQ = !q || s.id.toLowerCase().includes(q)
-                    || s.userId.toLowerCase().includes(q)
-                    || s.userName.includes(q);
+                    || s.userId.toLowerCase().includes(q);
                 const matchA = !agentF || s.agent === agentF;
                 const matchS = !statusF || s.status === statusF;
                 return matchQ && matchA && matchS;
@@ -743,10 +708,9 @@
                     <div class="si-mid">
                         ${agentChipHtml(s.agent)}
                         ${statusChipHtml(s.status)}
-                        ${s.csat ? `<span style="font-size:11px;color:#ffa726">★ ${s.csat}.0</span>` : ''}
                     </div>
                     <div class="si-preview">
-                        <strong>${s.userName}</strong> · ${firstUserMsg ? firstUserMsg.text : ''}
+                        <strong>${s.userId}</strong> · ${firstUserMsg ? firstUserMsg.text : ''}
                     </div>
                 `;
                 container.appendChild(item);
@@ -760,27 +724,32 @@
             if (!s) return;
             const panel = document.getElementById('conv-panel');
 
-            const stars = s.csat
-                ? Array.from({ length: 5 }, (_, i) =>
-                    `<span class="star ${i < s.csat ? 'filled' : ''}">★</span>`).join('')
-                : Array.from({ length: 5 }, (_, i) =>
-                    `<span class="star" onclick="rateStar(${idx},${i + 1})">★</span>`).join('');
-
             const messagesHtml = s.messages.map(m => {
                 if (m.role === 'system') {
-                    const cls = m.type === 'escalate' ? 'escalate' : 'action';
-                    return `<div class="sys-event"><span class="sys-event-badge ${cls}">⚡ ${m.text}</span></div>`;
+                    return `<div class="sys-event"><span class="sys-event-badge">⚡ ${m.text}</span></div>`;
                 }
                 const isUser = m.role === 'user';
                 const bubbleText = m.text
                     .replace(/\n/g, '<br>')
                     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+                
+                let metaTags = '';
+                if (!isUser && m.intent) {
+                    metaTags = `
+                        <div class="msg-meta-tags">
+                            <span class="msg-tag">${m.intent} ${m.conf}%</span>
+                            <span class="msg-tag action">${m.action}</span>
+                            ${m.status === 'ERROR' ? '<span class="msg-tag status-error">ERROR</span>' : ''}
+                        </div>
+                    `;
+                }
+
                 return `
                 <div class="msg-row ${isUser ? 'user' : ''}">
                     <div class="msg-avatar" style="background:${isUser ? '#1DB97A' : '#e8f0fe'}">${isUser ? '👤' : '🤖'}</div>
                     <div class="msg-${isUser ? 'user' : 'ai'}">
                         <div class="msg-bubble">${bubbleText}</div>
-                        ${m.intent ? `<div><span class="msg-intent-tag">${m.intent} ${m.conf}%</span></div>` : ''}
+                        ${metaTags}
                         <div class="msg-time">${m.time}</div>
                     </div>
                 </div>`;
@@ -791,68 +760,28 @@
                     <div class="conv-header-info">
                         <div class="conv-session-id">${s.id}</div>
                         <div class="conv-meta">
-                            <span>👤 ${s.userName} (${s.userId})</span>
+                            <span>👤 사용자 ID: ${s.userId}</span>
                             <span>🕐 ${s.startTime} ~ ${s.endTime || '진행중'} (${s.duration})</span>
                             <span>${agentChipHtml(s.agent)}</span>
                             <span>${statusChipHtml(s.status)}</span>
-                            ${s.status === 'escalated' && s.escalatedReason
-                    ? `<span style="font-size:11px;color:#c62828">↗ ${s.escalatedReason}</span>`
-                    : ''}
                         </div>
                     </div>
                     <div class="conv-actions">
                         <button class="btn btn-outline btn-sm" onclick="exportConv(${idx})">📥 내보내기</button>
-                        ${s.status === 'pending'
-                    ? `<button class="btn btn-sm" style="background:#fce4ec;color:#c62828;border:none"
-                               onclick="escalateSession(${idx})">상담사 이관</button>`
-                    : ''}
                     </div>
                 </div>
                 <div class="conv-body" id="conv-body">
                     ${messagesHtml}
                 </div>
-                <div class="conv-footer">
-                    <div>
-                        <div class="csat-stars">${stars}</div>
-                        <div class="csat-label">고객 만족도 (CSAT)</div>
-                    </div>
-                    <input class="note-input" placeholder="관리자 메모 입력..." id="admin-note">
-                    <button class="btn btn-outline btn-sm" onclick="saveNote(${idx})">메모 저장</button>
-                </div>
             `;
             document.getElementById('conv-body').scrollTop = 99999;
-        }
-
-        function rateStar(sessionIdx, score) {
-            SESSIONS[sessionIdx].csat = score;
-            openSession(sessionIdx);
-            showToast(`CSAT ${score}점이 기록되었습니다.`);
-        }
-
-        function escalateSession(idx) {
-            if (!confirm('상담사에게 이관하시겠습니까?')) return;
-            SESSIONS[idx].status = 'escalated';
-            SESSIONS[idx].escalatedAt = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
-            SESSIONS[idx].escalatedReason = '관리자 수동 이관';
-            SESSIONS[idx].endTime = SESSIONS[idx].escalatedAt;
-            SESSIONS[idx].messages.push({ role: 'system', text: '상담사 이관 처리됨', type: 'escalate' });
-            openSession(idx);
-            filterSessions();
-            showToast('상담사에게 이관되었습니다.');
-        }
-
-        function saveNote(idx) {
-            const note = document.getElementById('admin-note').value;
-            if (!note) return;
-            showToast('메모가 저장되었습니다.');
-            document.getElementById('admin-note').value = '';
         }
 
         function exportConv(idx) {
             const s = SESSIONS[idx];
             const text = s.messages
                 .filter(m => m.role !== 'system')
-                .map(m => `[${m.time}] ${m.role === 'user' ? s.userName : 'AI'}: ${m.text}`)
+                .map(m => `[${m.time}] ${m.role === 'user' ? s.userId : 'AI'}: ${m.text}`)
                 .join('\n');
             const blob = new Blob([text], { type: 'text/plain' });
             const url = URL.createObjectURL(blob);
@@ -863,8 +792,8 @@
 
         function exportConvs() {
             const data = SESSIONS.map(s => ({
-                id: s.id, user: s.userName, agent: s.agent,
-                intent: s.intent, status: s.status, csat: s.csat, duration: s.duration
+                id: s.id, userId: s.userId, agent: s.agent,
+                status: s.status, duration: s.duration
             }));
             const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
             const url = URL.createObjectURL(blob);

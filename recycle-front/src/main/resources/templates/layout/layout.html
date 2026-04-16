@@ -17,8 +17,6 @@
 <header th:replace="~{common/components :: header}"></header>
 
 <div>
-  <div th:replace="~{common/components :: breadcrumb}"></div>
-  <div th:replace="~{common/components :: pageHeading}"></div>
   <div th:replace="~{common/components :: operationMessage}"></div>
 
   <section layout:fragment="content">
@@ -28,6 +26,32 @@
 
 <div th:replace="~{common/components :: footer}"></div>
 <section layout:fragment="script"></section>
+
+<!-- ── 챗봇 플로팅 위젯 ── -->
+<div id="chatWindow" style="display:none; position:fixed; bottom:90px; right:24px; width:420px; height:650px; z-index:9000; flex-direction:column; box-shadow:0 8px 32px rgba(0,0,0,0.2); border-radius:16px; overflow:hidden; background:white; border:1px solid #e0e0e0; animation: widgetSlideUp 0.3s ease-out;">
+  <iframe id="chatIframe" src="about:blank" style="width:100%; height:100%; border:none;"></iframe>
+</div>
+
+<div id="chatWidget" style="display:none; position:fixed; bottom:24px; right:24px; z-index:9000;">
+  <a href="/chat" id="chatWidgetBtn"
+     title="AI 상담 시작"
+     style="display:flex; align-items:center; justify-content:center;
+            width:56px; height:56px; background:#1DB97A; color:white;
+            border-radius:50%; text-decoration:none; font-size:24px;
+            box-shadow:0 4px 12px rgba(0,0,0,0.2); transition:all 0.2s;"
+     onmouseover="this.style.transform='scale(1.1)'"
+     onmouseout="this.style.transform='scale(1)'">
+    💬
+  </a>
+</div>
+<style>
+  .widget-visible { animation: widgetSlideUp 0.4s ease-out; }
+  @keyframes widgetSlideUp {
+    from { transform: translateY(40px); opacity: 0; }
+    to   { transform: translateY(0);   opacity: 1; }
+  }
+</style>
+<script th:src="@{/assets/js/widget.js}"></script>
 
 </body>
 </html>

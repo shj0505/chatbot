@@ -19,11 +19,13 @@ public class AiAgentResponseDto {
     private String messageId;
     private String intentCode;
     private String actionType; // PASS_THROUGH(A), DATA_TRANSFORM(B), AUTO_EXECUTE(C), CONFIRM_EXECUTE(D)
+    private String agentId;
     private Double confidence;
     private String message;
     private Map<String, Object> slots;
     private String confirmMessage;
     private ApiAction apiAction;
+    private Map<String, Object> apiResponse; // B/C유형 Mock API 응답 데이터 (FE 카드 렌더링용)
 
     @Data
     @Builder

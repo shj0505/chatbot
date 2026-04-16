@@ -10,4 +10,6 @@ import java.util.List;
 public interface ChatbotActionLogRepository extends JpaRepository<ChatbotActionLog, Long>, JpaSpecificationExecutor<ChatbotActionLog> {
 
     List<ChatbotActionLog> findAllBySessionIdOrderByCreatedAtAsc(String sessionId);
+
+    List<ChatbotActionLog> findAllByChatbotMessageId(Long chatbotMessageId);
 }

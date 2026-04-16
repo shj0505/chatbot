@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" xmlns:th="http://www.thymeleaf.org"
+      layout:decorate="~{layout/layout}">
+<head>
+  <title th:text="${scenario != null} ? '응답 문구 수정' : '응답 문구 등록'">응답 문구 등록</title>
+  <style>
+    :root {
+      --primary: #1DB97A;
+      --primary-dark: #0d9e62;
+      --primary-light: #e8f9f1;
+      --text: #2d3436;
+      --text-muted: #636e72;
+      --border: #e8ecf0;
+    }
+
+    .card {
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: none;
+    }
+
+    .form-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .form-control, .form-select {
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+    }
+
+    .form-control:focus, .form-select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-light);
+    }
+
+    .btn-primary-custom {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 10px 20px;
+      transition: background 0.15s;
+    }
+    .btn-primary-custom:hover {
+      background: var(--primary-dark);
+      color: #fff;
+    }
+
+    .btn-outline-custom {
+      background: #fff;
+      color: var(--text);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 10px 20px;
+      transition: all 0.15s;
+    }
+    .btn-outline-custom:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .btn-sm-custom {
+      padding: 6px 12px;
+      font-size: 12px;
+    }
+
+    code {
+      color: #6d28d9;
+      background: #f3f0ff;
+      padding: 2px 4px;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+<section layout:fragment="content">
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h5 class="mb-0">
+        <span th:text="${scenario != null} ? '📝 응답 문구 수정' : '➕ 응답 문구 등록'">응답 문구 등록</span>
+      </h5>
+      <small class="text-muted">시나리오 키와 인텐트를 지정하고 문구를 입력합니다.</small>
+    </div>
+    <a href="/chatbot/scenarios" class="btn btn-outline-custom btn-sm-custom">
+      <i class="bi bi-arrow-left me-1"></i>목록으로
+    </a>
+  </div>
+
+  <div class="card">
+    <div class="card-body" style="max-width:720px">
+
+      <div class="mb-4">
+        <label class="form-label">시나리오 키 <span class="text-danger">*</span></label>
+        <input type="text" id="scenarioKey" class="form-control font-monospace"
+               th:value="${scenario?.scenarioKey}"
+               th:readonly="${scenario != null}"
+               placeholder="예: greeting.head, nutrition.tail">
+        <div class="form-text small mt-2">
+          <code>{prefix}.{suffix}</code> 형식 — prefix: 카테고리(greeting/nutrition/diet/delivery/order),
+          suffix: <code>.head</code>(AI 앞), <code>.tail</code>(AI 뒤), <code>.success/.failed</code>(독립 결과)
+        </div>
+      </div>
+
+      <div class="mb-4">
+        <label class="form-label">인텐트 <span class="text-danger">*</span></label>
+        <select id="intentCode" class="form-select">
+          <option value="">인텐트 선택</option>
+          <option th:each="intent : ${intents}"
+                  th:value="${intent.intentCode}"
+                  th:text="${intent.intentCode} + ' — ' + ${intent.intentName}"
+                  th:selected="${scenario != null and scenario.intentCode == intent.intentCode}">
+          </option>
+        </select>
+      </div>
+
+      <div class="mb-4">
+        <label class="form-label">문구 내용 <span class="text-danger">*</span></label>
+        <textarea id="content" class="form-control font-monospace" rows="10"
+                  placeholder="챗봇이 출력할 응답 문구를 입력합니다."
+                  th:text="${scenario?.content}"></textarea>
+        <div class="form-text small mt-2">줄바꿈과 마크다운(** ** 등)이 그대로 전송됩니다.</div>
+      </div>
+
+      <div id="err-msg" class="alert alert-danger py-2 small" style="display:none"></div>
+
+      <div class="d-flex gap-2 pt-2">
+        <button id="btn-save" class="btn btn-primary-custom" onclick="save()">
+          <i class="bi bi-check-lg me-1"></i>저장하기
+        </button>
+        <a href="/chatbot/scenarios" class="btn btn-outline-custom">취소</a>
+      </div>
+
+    </div>
+  </div>
+
+</section>
+<section layout:fragment="script">
+<script th:inline="javascript">
+(function () {
+  const scenarioId = /*[[${scenario?.id}]]*/ null;
+
+  window.save = function () {
+    const scenarioKey = document.getElementById('scenarioKey').value.trim();
+    const intentCode = document.getElementById('intentCode').value;
+    const content = document.getElementById('content').value.trim();
+    const errEl = document.getElementById('err-msg');
+    errEl.style.display = 'none';
+
+    if (!intentCode) { showErr('인텐트를 선택하세요.'); return; }
+    if (!content) { showErr('문구 내용을 입력하세요.'); return; }
+
+    const isUpdate = !!scenarioId;
+
+    let url, method, body;
+    if (isUpdate) {
+      url = `/api/admin/chatbot/scenarios/${scenarioId}`;
+      method = 'PUT';
+      body = JSON.stringify({ content });
+    } else {
+      if (!scenarioKey) { showErr('시나리오 키를 입력하세요.'); return; }
+      url = '/api/admin/chatbot/scenarios';
+      method = 'POST';
+      body = JSON.stringify({ scenarioKey, intentCode, content });
+    }
+
+    document.getElementById('btn-save').disabled = true;
+    fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body
+    }).then(async r => {
+      if (!r.ok) {
+        const text = await r.text();
+        throw new Error(text || '저장에 실패했습니다.');
+      }
+      location.href = '/chatbot/scenarios';
+    }).catch(e => {
+      showErr(e.message);
+      document.getElementById('btn-save').disabled = false;
+    });
+  };
+
+  function showErr(msg) {
+    const el = document.getElementById('err-msg');
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+})();
+</script>
+</section>
+</body>
+</html>

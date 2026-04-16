@@ -87,6 +87,9 @@ spring:
 # Application Configuration
 # ==============================================
 app:
+  # 초기 데이터 시드 (최초 1회 실행 후 false로 변경 권장)
+  initData:
+    core: true
   # 에러 상세 표시 설정
   # true: 상세 에러 메시지 표시 (개발용), false: 공통 에러 메시지만 표시 (운영용)
   error:

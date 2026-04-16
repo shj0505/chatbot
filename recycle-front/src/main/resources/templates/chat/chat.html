@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/layout-chat}">
+
+<head>
+  <title th:text="#{uri.front.chat}">AI 상담</title>
+</head>
+
+<body>
+
+<!-- ===================================================
+  채팅 기본 인터페이스 (FO_01)
+  - FO_02: PASS_THROUGH SSE 스트리밍 고도화
+  - FO_03: DATA_TRANSFORM 식단 카드/차트
+  - FO_04: AUTO_EXECUTE 주문 카드
+  - FO_05: CONFIRM_EXECUTE 배송 변경 2단계
+=================================================== -->
+<th:block layout:fragment="content">
+
+  <div id="chat-wrap">
+
+    <!-- ── 헤더 ── -->
+    <div id="chat-header">
+      <button id="btn-back" type="button" onclick="goBack()" title="뒤로가기">&#8592;</button>
+      <h1 id="chat-title">AI 상담</h1>
+      <button id="btn-consultant" type="button" onclick="alert('상담사 연결 기능은 준비 중입니다.')">상담사 연결</button>
+    </div>
+
+    <!-- ── 메시지 영역 ── -->
+    <div id="chat-messages" role="log" aria-live="polite" aria-label="대화 내용">
+
+      <!-- 시작 화면: 첫 진입 시 웰컴 메시지 -->
+      <div id="chat-welcome">
+        <p class="welcome-title">안녕하세요! 👋</p>
+        <p class="welcome-sub">풀무원 디자인밀 AI 챗봇입니다.</p>
+        <p class="welcome-sub">아래 주요 기능을 이용하실 수 있어요.</p>
+        <ul class="welcome-features">
+          <li>📦 주문 내역 조회</li>
+          <li>🚚 배송일 변경</li>
+          <li>🥗 오늘의 식단 확인</li>
+          <li>💊 영양 상담</li>
+        </ul>
+      </div>
+
+    </div>
+
+    <!-- ── AI 응답 대기 로딩 (3-dot bounce) ── -->
+    <div id="chat-loading" aria-label="AI가 응답 중입니다" style="display:none;">
+      <div class="ai-avatar-sm">AI</div>
+      <div class="loading-dots">
+        <span></span><span></span><span></span>
+      </div>
+    </div>
+
+    <!-- ── PII 경고 (주민번호 등 감지 시) ── -->
+    <div id="pii-warning" role="alert" style="display:none;">
+      ⚠️ 주민번호 등 민감 개인정보는 입력하지 마세요.
+    </div>
+
+    <!-- ── 퀵 리플라이 ── -->
+    <div id="quick-replies" aria-label="빠른 선택">
+      <button type="button" class="quick-btn" onclick="sendQuickReply('주문 조회')">📦 주문 조회</button>
+      <button type="button" class="quick-btn" onclick="sendQuickReply('배송 변경')">🚚 배송 변경</button>
+      <button type="button" class="quick-btn" onclick="sendQuickReply('식단 조회')">🥗 식단 조회</button>
+      <button type="button" class="quick-btn" onclick="sendQuickReply('영양 상담')">💊 영양 상담</button>
+    </div>
+
+    <!-- ── 하단 고정 문구 (greeting.closing 시나리오) ── -->
+    <div id="chat-closing" style="display:none;"></div>
+
+    <!-- ── 푸터: 입력창 + 개인정보 안내 ── -->
+    <div id="chat-footer">
+      <div id="pii-notice">🔒 개인정보 보호: 민감정보(주민번호 등)를 입력하지 마세요.</div>
+      <div id="chat-input-area">
+        <input type="text" id="chat-input"
+               placeholder="메시지를 입력하세요."
+               maxlength="500"
+               autocomplete="off"
+               aria-label="메시지 입력">
+        <button type="button" id="btn-send" onclick="sendMessage()" aria-label="전송">전송</button>
+      </div>
+    </div>
+
+  </div>
+
+</th:block>
+
+<!-- ===================================================
+  스크립트 & 스타일
+=================================================== -->
+<th:block layout:fragment="script">
+
+  <style>
+    /* ── 전체 래퍼 ── */
+    #chat-wrap {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      max-width: 100%;
+      margin: 0 auto;
+      background: white;
+      box-shadow: 0 0 20px rgba(0,0,0,0.1);
+    }
+
+    /* ── 헤더 ── */
+    #chat-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: #1DB97A;
+      color: white;
+      flex-shrink: 0;
+    }
+    #chat-title {
+      font-size: 16px;
+      font-weight: bold;
+      margin: 0;
+    }
+    #btn-back, #btn-consultant {
+      background: none;
+      border: 1px solid rgba(255,255,255,0.6);
+      color: white;
+      padding: 5px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    #btn-back:hover, #btn-consultant:hover {
+      background: rgba(255,255,255,0.2);
+    }
+
+    /* ── 메시지 영역 ── */
+    #chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      background: #f5f5f5;
+    }
+
+    /* ── 시작 화면 ── */
+    #chat-welcome {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+      border: 1px solid #e8e8e8;
+    }
+    .welcome-title {
+      font-size: 18px;
+      font-weight: bold;
+      color: #1DB97A;
+      margin: 0 0 4px 0;
+    }
+    .welcome-sub {
+      font-size: 14px;
+      color: #555;
+      margin: 0 0 4px 0;
+    }
+    .welcome-features {
+      margin: 12px 0 0 0;
+      padding-left: 20px;
+      font-size: 14px;
+      color: #333;
+      line-height: 2;
+    }
+
+    /* ── 메시지 행 ── */
+    .msg-row {
+      display: flex;
+      margin-bottom: 12px;
+      align-items: flex-end;
+    }
+    .user-row {
+      justify-content: flex-end;
+    }
+    .ai-row {
+      justify-content: flex-start;
+      align-items: flex-start;
+    }
+
+    /* ── 버블 ── */
+    .msg-bubble {
+      max-width: 72%;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.6;
+      word-break: break-word;
+    }
+    .user-bubble {
+      background: #1DB97A;
+      color: white;
+      border-radius: 12px 12px 2px 12px;
+    }
+    .ai-bubble {
+      background: white;
+      color: #333;
+      border-radius: 12px 12px 12px 2px;
+      border: 1px solid #e0e0e0;
+      white-space: pre-wrap;
+    }
+
+    /* ── AI 아바타 ── */
+    .ai-avatar {
+      width: 34px;
+      height: 34px;
+      background: #1DB97A;
+      color: white;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: bold;
+      margin-right: 8px;
+      flex-shrink: 0;
+    }
+    .ai-avatar-sm {
+      width: 28px;
+      height: 28px;
+      background: #1DB97A;
+      color: white;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: bold;
+      flex-shrink: 0;
+    }
+
+    /* ── 플레이스홀더 카드 (FO_03~05 구현 전) ── */
+    .placeholder-card {
+      background: white;
+      border: 1px dashed #1DB97A;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 13px;
+      color: #888;
+      max-width: 72%;
+    }
+
+    /* ── 로딩 (3-dot bounce) ── */
+    #chat-loading {
+      display: flex;
+      align-items: center;
+      padding: 4px 16px 8px 16px;
+      gap: 8px;
+    }
+    .loading-dots {
+      display: flex;
+      align-items: center;
+      background: white;
+      border: 1px solid #e0e0e0;
+      border-radius: 12px;
+      padding: 10px 14px;
+      gap: 4px;
+    }
+    .loading-dots span {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      background: #1DB97A;
+      border-radius: 50%;
+      animation: chatBounce 1.2s infinite ease-in-out;
+    }
+    .loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .loading-dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes chatBounce {
+      0%, 80%, 100% { transform: scale(0.6); opacity: 0.5; }
+      40% { transform: scale(1.0); opacity: 1; }
+    }
+
+    /* ── PII 경고 ── */
+    #pii-warning {
+      padding: 6px 16px;
+      background: #fff3cd;
+      color: #856404;
+      font-size: 12px;
+      border-top: 1px solid #ffc107;
+    }
+
+    /* ── 퀵 리플라이 ── */
+    #quick-replies {
+      padding: 8px 12px;
+      background: white;
+      border-top: 1px solid #eee;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .quick-btn {
+      padding: 5px 12px;
+      border: 1px solid #1DB97A;
+      border-radius: 16px;
+      background: white;
+      color: #1DB97A;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .quick-btn:hover:not(:disabled) {
+      background: #1DB97A;
+      color: white;
+    }
+    .quick-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      border-color: #ccc;
+      color: #ccc;
+    }
+
+    /* ── 그리팅 동적 로딩 결과 ── */
+    .greeting-md { font-size: 14px; line-height: 1.8; color: #333; }
+    .greeting-md p { margin: 0 0 6px 0; }
+    .greeting-md ul, .greeting-md ol { margin: 4px 0 6px 16px; padding: 0; }
+    .greeting-md li { margin-bottom: 4px; }
+    .greeting-md strong { color: #1DB97A; }
+
+    /* ── 하단 고정 문구 ── */
+    #chat-closing {
+      padding: 6px 16px;
+      background: #f0faf5;
+      border-top: 1px solid #d4edda;
+      font-size: 12px;
+      color: #2d6a4f;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    /* ── 푸터 ── */
+    #chat-footer {
+      background: white;
+      border-top: 1px solid #eee;
+      flex-shrink: 0;
+    }
+    #pii-notice {
+      padding: 4px 16px;
+      font-size: 11px;
+      color: #aaa;
+    }
+    #chat-input-area {
+      display: flex;
+      padding: 8px 12px;
+      gap: 8px;
+      align-items: center;
+    }
+    #chat-input {
+      flex: 1;
+      padding: 9px 14px;
+      border: 1px solid #ddd;
+      border-radius: 22px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    #chat-input:focus {
+      border-color: #1DB97A;
+    }
+    #btn-send {
+      padding: 9px 18px;
+      background: #1DB97A;
+      color: white;
+      border: none;
+      border-radius: 22px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: bold;
+      transition: background 0.2s;
+      flex-shrink: 0;
+    }
+    #btn-send:hover { background: #18a86d; }
+    #btn-send:disabled { background: #ccc; cursor: not-allowed; }
+
+    /* ── 식단 카드 (FO_03) ── */
+    .diet-card-wrap {
+      background: white;
+      border: 1px solid #e0e0e0;
+      border-radius: 12px;
+      overflow: hidden;
+      max-width: 84%;
+      font-size: 13px;
+    }
+    .diet-header {
+      background: #1DB97A;
+      color: white;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: bold;
+    }
+    .diet-header .diet-kcal {
+      font-size: 12px;
+      opacity: 0.9;
+    }
+    .diet-meal-list {
+      border-bottom: 1px solid #f0f0f0;
+    }
+    .meal-row {
+      display: flex;
+      align-items: center;
+      padding: 8px 14px;
+      border-bottom: 1px solid #f5f5f5;
+      gap: 8px;
+    }
+    .meal-row:last-child { border-bottom: none; }
+    .meal-time {
+      font-size: 11px;
+      color: #1DB97A;
+      font-weight: bold;
+      min-width: 28px;
+    }
+    .meal-menu {
+      flex: 1;
+      color: #333;
+    }
+    .meal-cal {
+      font-size: 11px;
+      color: #888;
+    }
+    .diet-nutrition-box {
+      display: flex;
+      border-bottom: 1px solid #f0f0f0;
+      padding: 10px 8px;
+      gap: 4px;
+    }
+    .nutrient-col {
+      flex: 1;
+      text-align: center;
+      padding: 4px;
+    }
+    .nutrient-label {
+      font-size: 10px;
+      color: #888;
+      margin-bottom: 4px;
+    }
+    .nutrient-value {
+      font-size: 12px;
+      font-weight: bold;
+      color: #333;
+      margin-bottom: 6px;
+    }
+    .nutrient-bar-wrap {
+      height: 6px;
+      background: #f0f0f0;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .nutrient-bar-fill {
+      height: 100%;
+      background: #1DB97A;
+      border-radius: 3px;
+      transition: width 0.8s ease;
+    }
+    .nutrient-pct {
+      font-size: 10px;
+      color: #1DB97A;
+      margin-top: 3px;
+    }
+    .diet-chart-area {
+      padding: 12px 14px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .diet-chart-area canvas {
+      flex: 1;
+      max-height: 110px;
+    }
+
+    /* ── SSE 스트리밍 버블 & 타이핑 커서 (FO_02) ── */
+    .ai-bubble.streaming { min-width: 40px; }
+    .typing-cursor {
+      display: inline-block;
+      color: #1DB97A;
+      font-weight: bold;
+      animation: cursorBlink 0.7s infinite;
+      margin-left: 1px;
+    }
+    @keyframes cursorBlink {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0; }
+    }
+    /* marked.js 렌더링 결과 스타일 */
+    .ai-bubble p  { margin: 0 0 6px 0; }
+    .ai-bubble ul, .ai-bubble ol { margin: 4px 0 4px 16px; padding: 0; }
+    .ai-bubble li { margin-bottom: 2px; }
+    .ai-bubble table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 12px; }
+    .ai-bubble th, .ai-bubble td { border: 1px solid #ddd; padding: 4px 8px; text-align: left; }
+    .ai-bubble th  { background: #f0f0f0; }
+    .ai-bubble h3  { font-size: 13px; margin: 8px 0 4px 0; color: #1DB97A; }
+    .ai-bubble blockquote { border-left: 3px solid #1DB97A; margin: 4px 0; padding: 4px 8px; color: #666; background: #f9f9f9; }
+  </style>
+
+  <!-- marked.js: SSE 스트리밍 완료 후 마크다운 렌더링 -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+  <script th:inline="javascript">
+    /*<![CDATA[*/
+
+    // ── 설정 ──
+    const CHAT_API_BASE = /*[[${chatApiBase}]]*/ 'http://localhost:8080';
+    const CHAT_USER_ID = 'mock_user_001';
+    const PII_PATTERN = /\d{6}-[1-4]\d{6}/;
+
+    let currentSessionId = null;
+
+    // ── 초기화 ──
+    $(function () {
+      const savedSessionId = sessionStorage.getItem('chatSessionId');
+      if (savedSessionId) {
+        currentSessionId = savedSessionId;
+        loadChatHistory(savedSessionId);
+      }
+      loadGreeting();
+
+      $('#chat-input').on('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          sendMessage();
+        }
+      });
+
+      $('#chat-input').on('input', function () {
+        if (PII_PATTERN.test($(this).val())) {
+          $('#pii-warning').show();
+          $('#btn-send').prop('disabled', true);
+        } else {
+          $('#pii-warning').hide();
+          $('#btn-send').prop('disabled', false);
+        }
+      });
+    });
+
+    // ── 이전 대화 이력 복원 ──
+    function loadChatHistory(sessionId) {
+      fetch(CHAT_API_BASE + '/api/chat/session/' + encodeURIComponent(sessionId) + '/messages')
+        .then(function(res) {
+          if (!res.ok) return null;
+          return res.json();
+        })
+        .then(function(messages) {
+          if (!messages || messages.length === 0) return;
+          $('#chat-welcome').hide();
+
+          messages.forEach(function(msg) {
+            if (msg.role === 'USER') {
+              appendUserBubble(msg.content);
+            } else if (msg.role === 'ASSISTANT') {
+              if (msg.content) {
+                appendAiBubble(msg.content);
+              }
+              if (msg.actionType === 'DATA_TRANSFORM' && msg.apiResponse) {
+                const msgId = msg.messageId || ('diet-' + Date.now());
+                buildDietCard(msg.apiResponse, msg.slots, msgId);
+                renderDietCharts(msg.apiResponse.nutrition || null, msgId);
+              } else if (msg.actionType === 'AUTO_EXECUTE') {
+                appendPlaceholderCard('order', '주문 카드 리스트');
+              } else if (msg.actionType === 'CONFIRM_EXECUTE') {
+                appendPlaceholderCard('confirm', '배송변경 확인 카드');
+              }
+            }
+          });
+          scrollToBottom();
+        })
+        .catch(function(err) {
+          console.warn('이전 대화 로딩 실패:', err);
+        });
+    }
+
+    // ── 인사말 ──
+    function loadGreeting() {
+      fetch(CHAT_API_BASE + '/api/chat/greeting')
+        .then(function(res) {
+          if (!res.ok) throw new Error('greeting API ' + res.status);
+          return res.json();
+        })
+        .then(function(data) {
+          if (data && data.message) {
+            const rendered = (typeof marked !== 'undefined')
+              ? marked.parse(data.message)
+              : data.message.replace(/\n/g, '<br>');
+            $('#chat-welcome').html('<div class="greeting-md">' + rendered + '</div>');
+          }
+          if (data && data.closingMessage) {
+            $('#chat-closing').text(data.closingMessage).show();
+          }
+        })
+        .catch(function(err) {
+          console.warn('loadGreeting failed:', err);
+        });
+    }
+
+    // ── 퀵 리플라이 ──
+    function sendQuickReply(text) {
+      $('#chat-input').val(text);
+      sendMessage();
+    }
+
+    // ── 메시지 전송 ──
+    function sendMessage() {
+      if ($('#btn-send').prop('disabled')) return;
+      const input = $('#chat-input');
+      const content = input.val().trim();
+      if (!content) return;
+      if (PII_PATTERN.test(content)) return;
+
+      appendUserBubble(content);
+      input.val('');
+      input.focus();
+      $('#chat-welcome').hide();
+      showLoading();
+      scrollToBottom();
+      setBtnDisabled(true);
+
+      streamChatSSE(content);
+    }
+
+    // ── SSE 스트리밍 ──
+    async function streamChatSSE(content) {
+      let $streamingBubble = null;
+      let streamText = '';
+      let buffer = '';
+
+      try {
+        const response = await fetch(CHAT_API_BASE + '/api/chat/stream', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId: currentSessionId, content: content, userId: CHAT_USER_ID })
+        });
+
+        if (!response.ok) throw new Error('SSE response error: ' + response.status);
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const parts = buffer.split('\n\n');
+          buffer = parts.pop();
+
+          for (const block of parts) {
+            const lines = block.split('\n');
+            let eventType = '';
+            let eventData = '';
+
+            for (const line of lines) {
+              if (line.startsWith('event:')) eventType = line.slice(6).trim();
+              else if (line.startsWith('data:')) eventData = line.startsWith('data: ') ? line.slice(6) : line.slice(5);
+            }
+
+            if (!eventType) continue;
+            await handleSSEEvent(eventType, eventData,
+              () => $streamingBubble,
+              (b) => { $streamingBubble = b; },
+              () => streamText,
+              (t) => { streamText = t; }
+            );
+          }
+        }
+      } catch (err) {
+        console.error('SSE error:', err);
+        hideLoading();
+        appendAiBubble('죄송합니다. 오류가 발생했습니다.');
+        scrollToBottom();
+      } finally {
+        setBtnDisabled(false);
+      }
+    }
+
+    // ── SSE 이벤트 핸들러 ──
+    async function handleSSEEvent(eventType, data, getBubble, setBubble, getText, setText) {
+      switch (eventType) {
+        case 'meta':
+          const meta = safeParseJSON(data);
+          if (!meta) break;
+          if (meta.sessionId) {
+            currentSessionId = meta.sessionId;
+            sessionStorage.setItem('chatSessionId', meta.sessionId);
+          }
+          if (meta.actionType === 'PASS_THROUGH') {
+            hideLoading();
+            setBubble(createStreamingBubble());
+          }
+          break;
+        case 'token':
+          const $b = getBubble();
+          if ($b) {
+            const accumulated = getText() + data;
+            setText(accumulated);
+            $b.find('.stream-text').text(accumulated);
+            scrollToBottom();
+          }
+          break;
+        case 'action':
+          hideLoading();
+          const resp = safeParseJSON(data);
+          if (resp) await handleActionType(resp);
+          break;
+        case 'done':
+          const $doneB = getBubble();
+          if ($doneB) finalizeStreamingBubble($doneB, getText());
+          scrollToBottom();
+          break;
+      }
+    }
+
+    // ── 액션 처리 ──
+    function handleActionType(resp) {
+      return new Promise((resolve) => {
+        typeAiBubble(resp.message || '', function() {
+          switch (resp.actionType) {
+            case 'DATA_TRANSFORM':
+              if (resp.apiResponse) {
+                const msgId = resp.messageId || ('diet-' + Date.now());
+                buildDietCard(resp.apiResponse, resp.slots, msgId);
+                renderDietCharts(resp.apiResponse.nutrition || null, msgId);
+              } else {
+                appendAiBubble('식단 정보를 불러오지 못했습니다.');
+              }
+              break;
+            case 'AUTO_EXECUTE':
+              appendPlaceholderCard('order', '주문 카드 리스트');
+              break;
+            case 'CONFIRM_EXECUTE':
+              appendPlaceholderCard('confirm', '배송변경 확인 카드');
+              break;
+          }
+          scrollToBottom();
+          resolve();
+        });
+      });
+    }
+
+    // ── 버블 유틸리티 ──
+    function appendUserBubble(content) {
+      const $row = $('<div class="msg-row user-row">');
+      const $bubble = $('<div class="msg-bubble user-bubble">').text(content);
+      $row.append($bubble);
+      $('#chat-messages').append($row);
+    }
+
+    function typeAiBubble(message, callback) {
+      if (!message) { if (callback) callback(); return; }
+      const $row = $('<div class="msg-row ai-row">');
+      const $avatar = $('<div class="ai-avatar">').text('AI');
+      const $bubble = $('<div class="msg-bubble ai-bubble streaming">');
+      $bubble.append($('<span class="stream-text">')).append($('<span class="typing-cursor">').text('▌'));
+      $row.append($avatar).append($bubble);
+      $('#chat-messages').append($row);
+      scrollToBottom();
+
+      let i = 0;
+      const timer = setInterval(function() {
+        $bubble.find('.stream-text').text(message.substring(0, i + 1));
+        scrollToBottom();
+        if (++i >= message.length) {
+          clearInterval(timer);
+          $bubble.removeClass('streaming').find('.typing-cursor').remove();
+          $bubble.html(typeof marked !== 'undefined' ? marked.parse(message) : message.replace(/\n/g, '<br>'));
+          if (callback) callback();
+        }
+      }, 30);
+    }
+
+    function appendAiBubble(content) {
+      const $row = $('<div class="msg-row ai-row">');
+      const $avatar = $('<div class="ai-avatar">').text('AI');
+      const $bubble = $('<div class="msg-bubble ai-bubble">');
+      $bubble.html(typeof marked !== 'undefined' ? marked.parse(content || '') : (content || '').replace(/\n/g, '<br>'));
+      $row.append($avatar).append($bubble);
+      $('#chat-messages').append($row);
+      scrollToBottom();
+    }
+
+    function createStreamingBubble() {
+      const $row = $('<div class="msg-row ai-row">');
+      const $avatar = $('<div class="ai-avatar">').text('AI');
+      const $bubble = $('<div class="msg-bubble ai-bubble streaming">');
+      $bubble.append($('<span class="stream-text">')).append($('<span class="typing-cursor">').text('▌'));
+      $row.append($avatar).append($bubble);
+      $('#chat-messages').append($row);
+      return $bubble;
+    }
+
+    function finalizeStreamingBubble($bubble, finalText) {
+      if (!$bubble) return;
+      $bubble.removeClass('streaming');
+      $bubble.html(typeof marked !== 'undefined' ? marked.parse(finalText || '') : (finalText || '').replace(/\n/g, '<br>'));
+    }
+
+    function goBack() {
+      if (isExiting) return;
+      isExiting = true;
+      $('#chat-input, #btn-send').prop('disabled', true);
+      fetch(CHAT_API_BASE + '/api/chat/farewell').then(r => r.json()).then(data => {
+        if (data.message) appendAiBubble(data.message);
+        scrollToBottom();
+        setTimeout(() => history.back(), 1200);
+      }).catch(() => history.back());
+    }
+
+    function buildDietCard(data, slots, msgId) {
+      let dateLabel = '오늘';
+      if (slots && slots.date) {
+        const d = new Date(slots.date);
+        dateLabel = (d.getMonth() + 1) + '월 ' + d.getDate() + '일';
+      }
+      const $header = $('<div class="diet-header">').append($('<span>').text('📅 ' + dateLabel + ' 식단 요약')).append($('<span class="diet-kcal">').text('총 ' + (data.totalCalories || 0) + ' kcal'));
+      const $mealList = $('<div class="diet-meal-list">');
+      if (data.diets) data.diets.forEach(d => $mealList.append($('<div class="meal-row">').append($('<span class="meal-time">').text(d.mealTime)).append($('<span class="meal-menu">').text(d.menu)).append($('<span class="meal-cal">').text(d.calories))));
+      const $nutritionBox = $('<div class="diet-nutrition-box">');
+      const n = data.nutrition || {};
+      [{k:'carbs',l:'탄수화물'},{k:'protein',l:'단백질'},{k:'fat',l:'지방'}].forEach(item => {
+        const info = n[item.k] || {current:0,goal:1,unit:'g'};
+        const pct = Math.min(100, Math.round((info.current/info.goal)*100));
+        $nutritionBox.append($('<div class="nutrient-col">').append($('<div class="nutrient-label">').text(item.l)).append($('<div class="nutrient-value">').text(info.current+info.unit+' / '+info.goal+info.unit)).append($('<div class="nutrient-bar-wrap">').append($('<div class="nutrient-bar-fill">').css('width', pct+'%'))).append($('<div class="nutrient-pct">').text(pct+'%')));
+      });
+      const $card = $('<div class="diet-card-wrap">').append($header).append($mealList).append($nutritionBox).append($('<div class="diet-chart-area">').append($('<canvas>').attr('id','dietDoughnutChart-'+msgId)).append($('<canvas>').attr('id','dietBarChart-'+msgId)));
+      $('#chat-messages').append($('<div class="msg-row ai-row">').append($('<div class="ai-avatar">').text('AI')).append($card));
+    }
+
+    function renderDietCharts(nutrition, msgId) {
+      if (typeof Chart === 'undefined') return;
+      const n = nutrition || {};
+      const c = (n.carbs||{current:0}).current, p = (n.protein||{current:0}).current, f = (n.fat||{current:0}).current;
+      const cg = (n.carbs||{goal:1}).goal, pg = (n.protein||{goal:1}).goal, fg = (n.fat||{goal:1}).goal;
+      const dCtx = document.getElementById('dietDoughnutChart-'+msgId);
+      if (dCtx) new Chart(dCtx, {type:'doughnut',data:{labels:['탄수화물','단백질','지방'],datasets:[{data:[c*4,p*4,f*9],backgroundColor:['#4CAF50','#2196F3','#FF9800'],borderWidth:1}]},options:{responsive:true,plugins:{legend:{position:'bottom',labels:{font:{size:10},boxWidth:10}}}}});
+      const bCtx = document.getElementById('dietBarChart-'+msgId);
+      if (bCtx) new Chart(bCtx, {type:'bar',data:{labels:['탄수화물','단백질','지방'],datasets:[{data:[Math.round(c/cg*100),Math.round(p/pg*100),Math.round(f/fg*100)],backgroundColor:'#1DB97A'}]},options:{indexAxis:'y',responsive:true,plugins:{legend:{display:false}},scales:{x:{min:0,max:100,ticks:{font:{size:10}}},y:{ticks:{font:{size:10}}}}}});
+    }
+
+    function appendPlaceholderCard(type, label) {
+      $('#chat-messages').append($('<div class="msg-row ai-row">').append($('<div class="ai-avatar">').text('AI')).append($('<div class="placeholder-card">').text('['+label+']')));
+    }
+
+    function safeParseJSON(str) { try { return JSON.parse(str); } catch (e) { return null; } }
+    function setBtnDisabled(d) { $('#btn-send').prop('disabled', d); $('.quick-btn').prop('disabled', d); }
+    function showLoading() { $('#chat-loading').css('display', 'flex'); scrollToBottom(); }
+    function hideLoading() { $('#chat-loading').hide(); }
+    function scrollToBottom() { const msgs = document.getElementById('chat-messages'); msgs.scrollTop = msgs.scrollHeight; }
+
+    /*]]>*/
+  </script>
+
+</th:block>
+
+</body>
+</html>

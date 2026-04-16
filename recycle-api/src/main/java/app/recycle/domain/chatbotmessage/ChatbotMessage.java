@@ -30,7 +30,7 @@ public class ChatbotMessage extends AuditEntity {
     @Comment("세션 ID")
     private String sessionId;
 
-    @Column(name = "message_id", length = 50)
+    @Column(name = "message_id", length = 50, unique = true)
     @Comment("메시지 고유 ID (msg_...)")
     private String messageId;
 
@@ -49,6 +49,10 @@ public class ChatbotMessage extends AuditEntity {
     @Column(name = "action_type", length = 20)
     @Comment("분기 유형 (PASS_THROUGH / DATA_TRANSFORM / AUTO_EXECUTE / CONFIRM_EXECUTE)")
     private String actionType;
+
+    @Column(name = "response_status", length = 10)
+    @Comment("처리 결과 (SUCCESS / ERROR / TIMEOUT)")
+    private String responseStatus;
 
     @Column(name = "confidence")
     @Comment("AI 신뢰도 0~1")

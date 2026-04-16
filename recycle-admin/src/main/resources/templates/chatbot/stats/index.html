@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" xmlns:th="http://www.thymeleaf.org"
+      layout:decorate="~{layout/layout}">
+<head>
+  <title th:text="#{uri.admin.chatbot.stats}">통계 대시보드</title>
+  <style>
+    .kpi-card { border-left: 4px solid; }
+    .kpi-card.sessions  { border-color: #1DB97A; }
+    .kpi-card.confidence{ border-color: #0d6efd; }
+    .kpi-card.response  { border-color: #fd7e14; }
+    .kpi-val { font-size: 2rem; font-weight: 700; line-height: 1; }
+    .kpi-label { font-size: .75rem; color: #6c757d; text-transform: uppercase; letter-spacing: .05em; }
+    .section-title { font-size: .9rem; font-weight: 600; color: #495057; margin-bottom: 12px; }
+    #chart-hourly { max-height: 220px; }
+    .tbl-stats th { font-size: .78rem; font-weight: 600; }
+    .tbl-stats td { font-size: .82rem; }
+    .progress { height: 6px; }
+    .badge-status { font-size: .7rem; }
+  </style>
+</head>
+<body>
+<section layout:fragment="content">
+
+  <!-- ── 실시간 KPI 카드 ────────────────────────────── -->
+  <div class="row g-3 mb-4">
+    <div class="col-md-4">
+      <div class="card kpi-card sessions h-100">
+        <div class="card-body">
+          <div class="kpi-label mb-2">오늘 총 대화 세션</div>
+          <div class="kpi-val text-success" id="kpi-sessions">—</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card kpi-card confidence h-100">
+        <div class="card-body">
+          <div class="kpi-label mb-2">인텐트 인식률 (평균 신뢰도)</div>
+          <div class="kpi-val text-primary" id="kpi-confidence">—</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card kpi-card response h-100">
+        <div class="card-body">
+          <div class="kpi-label mb-2">평균 응답 시간</div>
+          <div class="kpi-val text-warning" id="kpi-elapsed">—</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 시간대별 대화 현황 + 오류 로그 ─────────────── -->
+  <div class="row g-3 mb-4">
+    <div class="col-md-7">
+      <div class="card h-100">
+        <div class="card-header py-2">
+          <span class="section-title mb-0">시간대별 대화 현황 (오늘)</span>
+        </div>
+        <div class="card-body">
+          <canvas id="chart-hourly"></canvas>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-5">
+      <div class="card h-100">
+        <div class="card-header py-2">
+          <span class="section-title mb-0">시스템 오류 로그 (최근 5건)</span>
+        </div>
+        <div class="card-body p-0">
+          <table class="table table-sm tbl-stats mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>API</th>
+                <th class="text-center">상태</th>
+                <th class="text-end">소요(ms)</th>
+                <th>발생 시각</th>
+              </tr>
+            </thead>
+            <tbody id="error-body">
+              <tr><td colspan="4" class="text-center text-muted py-3">로딩 중...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 날짜 필터 ──────────────────────────────────── -->
+  <div class="card mb-4">
+    <div class="card-body py-2">
+      <div class="d-flex align-items-center gap-3 flex-wrap">
+        <span class="fw-semibold small">기간 분석</span>
+        <div class="d-flex align-items-center gap-2">
+          <input type="date" id="from-date" class="form-control form-control-sm" style="width:140px">
+          <span class="text-muted small">~</span>
+          <input type="date" id="to-date" class="form-control form-control-sm" style="width:140px">
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="loadPeriodStats()">
+          <i class="bi bi-search me-1"></i>조회
+        </button>
+        <div class="ms-auto d-flex gap-2">
+          <button class="btn btn-outline-secondary btn-sm" onclick="setRange(7)">최근 7일</button>
+          <button class="btn btn-outline-secondary btn-sm" onclick="setRange(30)">최근 30일</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 기간별 분석 탭 ──────────────────────────────── -->
+  <ul class="nav nav-tabs mb-3" id="stats-tabs">
+    <li class="nav-item">
+      <button class="nav-link active" data-tab="intents" onclick="switchTab(this, 'intents')">인텐트별 호출</button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link" data-tab="agents" onclick="switchTab(this, 'agents')">Agent 성공률</button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link" data-tab="users" onclick="switchTab(this, 'users')">이용고객 통계</button>
+    </li>
+  </ul>
+
+  <!-- 인텐트 탭 -->
+  <div id="tab-intents" class="tab-pane">
+    <div class="card">
+      <div class="card-body p-0">
+        <table class="table table-sm tbl-stats mb-0">
+          <thead class="table-light">
+            <tr>
+              <th style="width:40px">#</th>
+              <th>인텐트 코드</th>
+              <th class="text-end" style="width:100px">호출 수</th>
+              <th style="width:200px">비율</th>
+            </tr>
+          </thead>
+          <tbody id="intent-body">
+            <tr><td colspan="4" class="text-center text-muted py-3">조회 버튼을 눌러주세요.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Agent 탭 -->
+  <div id="tab-agents" class="tab-pane" style="display:none">
+    <div class="card">
+      <div class="card-body p-0">
+        <table class="table table-sm tbl-stats mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>API 코드</th>
+              <th class="text-end" style="width:80px">전체</th>
+              <th class="text-end" style="width:80px">성공</th>
+              <th style="width:200px">성공률</th>
+              <th class="text-end" style="width:110px">평균 소요(ms)</th>
+            </tr>
+          </thead>
+          <tbody id="agent-body">
+            <tr><td colspan="5" class="text-center text-muted py-3">조회 버튼을 눌러주세요.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 이용고객 탭 -->
+  <div id="tab-users" class="tab-pane" style="display:none">
+    <div class="row g-3 mb-3">
+      <div class="col-6 col-md-3">
+        <div class="card text-center">
+          <div class="card-body py-3">
+            <div class="kpi-label">활성 사용자 (MAU)</div>
+            <div class="fw-bold fs-4" id="stat-mau">—</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="card text-center">
+          <div class="card-body py-3">
+            <div class="kpi-label">신규 고객</div>
+            <div class="fw-bold fs-4" id="stat-new">—</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="card text-center">
+          <div class="card-body py-3">
+            <div class="kpi-label">총 세션</div>
+            <div class="fw-bold fs-4" id="stat-sessions">—</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="card text-center">
+          <div class="card-body py-3">
+            <div class="kpi-label">1인 평균 세션</div>
+            <div class="fw-bold fs-4" id="stat-avg">—</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header py-2">
+        <span class="section-title mb-0">일별 활성 사용자</span>
+      </div>
+      <div class="card-body">
+        <canvas id="chart-dau" style="max-height:200px"></canvas>
+      </div>
+    </div>
+  </div>
+
+</section>
+<section layout:fragment="script">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+  let dauChart = null;
+
+  /* ── 페이지 진입 시 ── */
+  (function init() {
+    loadRealtimeStats();
+    setRange(7);
+    loadPeriodStats();
+  })();
+
+  /* ── 실시간 지표 (KPI + 시간대별 + 오류) ── */
+  async function loadRealtimeStats() {
+    const [kpi, hourly, errors] = await Promise.all([
+      fetch('/api/admin/stats/kpi').then(r => r.json()),
+      fetch('/api/admin/stats/hourly').then(r => r.json()),
+      fetch('/api/admin/stats/errors').then(r => r.json())
+    ]);
+    renderKpi(kpi);
+    renderHourlyChart(hourly);
+    renderErrors(errors);
+  }
+
+  function renderKpi(kpi) {
+    document.getElementById('kpi-sessions').textContent   = fmt(kpi.totalSessions) + '건';
+    document.getElementById('kpi-confidence').textContent = kpi.avgConfidence != null
+      ? Math.round(kpi.avgConfidence * 100) + '%' : '—';
+    document.getElementById('kpi-elapsed').textContent    = kpi.avgElapsedMs != null
+      ? Math.round(kpi.avgElapsedMs) + 'ms' : '—';
+  }
+
+  function renderHourlyChart(data) {
+    const labels = Array.from({ length: 24 }, (_, i) => i + '시');
+    const counts = Array(24).fill(0);
+    data.forEach(d => { counts[d.hour] = d.count; });
+
+    const ctx = document.getElementById('chart-hourly').getContext('2d');
+    new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [{
+          label: '세션 수',
+          data: counts,
+          backgroundColor: 'rgba(29,185,122,.6)',
+          borderColor: '#1DB97A',
+          borderWidth: 1
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+      }
+    });
+  }
+
+  function renderErrors(errors) {
+    const tbody = document.getElementById('error-body');
+    if (!errors.length) {
+      tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-3">오류 없음</td></tr>';
+      return;
+    }
+    tbody.innerHTML = errors.map(e => `
+      <tr>
+        <td><span class="badge bg-light text-dark border">${esc(e.apiCode || '—')}</span></td>
+        <td class="text-center">
+          <span class="badge badge-status ${e.statusCode >= 500 ? 'bg-danger' : 'bg-warning text-dark'}">${e.statusCode}</span>
+        </td>
+        <td class="text-end text-muted">${e.elapsedMs}</td>
+        <td class="text-muted" style="font-size:.75rem">${fmtDt(e.createdAt)}</td>
+      </tr>`).join('');
+  }
+
+  /* ── 기간별 분석 ── */
+  window.loadPeriodStats = async function () {
+    const from = document.getElementById('from-date').value;
+    const to   = document.getElementById('to-date').value;
+    if (!from || !to) return;
+
+    const active = document.querySelector('#stats-tabs .nav-link.active')?.dataset.tab;
+    if (active === 'intents') await loadIntents(from, to);
+    else if (active === 'agents') await loadAgents(from, to);
+    else if (active === 'users') await loadUsers(from, to);
+  };
+
+  async function loadIntents(from, to) {
+    const data = await fetch(`/api/admin/stats/intents?from=${from}&to=${to}`).then(r => r.json());
+    const tbody = document.getElementById('intent-body');
+    if (!data.length) {
+      tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-3">데이터 없음</td></tr>';
+      return;
+    }
+    tbody.innerHTML = data.map((d, i) => `
+      <tr>
+        <td class="text-muted">${i + 1}</td>
+        <td><span class="badge bg-light text-dark border">${esc(d.intentCode)}</span></td>
+        <td class="text-end fw-semibold">${fmt(d.count)}</td>
+        <td>
+          <div class="d-flex align-items-center gap-2">
+            <div class="progress flex-grow-1"><div class="progress-bar bg-primary" style="width:${d.ratio}%"></div></div>
+            <span class="text-muted small" style="width:40px;text-align:right">${d.ratio}%</span>
+          </div>
+        </td>
+      </tr>`).join('');
+  }
+
+  async function loadAgents(from, to) {
+    const data = await fetch(`/api/admin/stats/agents?from=${from}&to=${to}`).then(r => r.json());
+    const tbody = document.getElementById('agent-body');
+    if (!data.length) {
+      tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">데이터 없음</td></tr>';
+      return;
+    }
+    tbody.innerHTML = data.map(d => `
+      <tr>
+        <td><span class="badge bg-light text-dark border">${esc(d.apiCode)}</span></td>
+        <td class="text-end">${fmt(d.total)}</td>
+        <td class="text-end text-success">${fmt(d.success)}</td>
+        <td>
+          <div class="d-flex align-items-center gap-2">
+            <div class="progress flex-grow-1">
+              <div class="progress-bar ${d.successRate >= 90 ? 'bg-success' : d.successRate >= 70 ? 'bg-warning' : 'bg-danger'}"
+                   style="width:${d.successRate}%"></div>
+            </div>
+            <span class="text-muted small" style="width:45px;text-align:right">${d.successRate}%</span>
+          </div>
+        </td>
+        <td class="text-end text-muted">${d.avgElapsedMs != null ? Math.round(d.avgElapsedMs) : '—'}</td>
+      </tr>`).join('');
+  }
+
+  async function loadUsers(from, to) {
+    const data = await fetch(`/api/admin/stats/users?from=${from}&to=${to}`).then(r => r.json());
+    document.getElementById('stat-mau').textContent      = fmt(data.mau);
+    document.getElementById('stat-new').textContent      = fmt(data.newUsers);
+    document.getElementById('stat-sessions').textContent = fmt(data.totalSessions);
+    document.getElementById('stat-avg').textContent      = data.avgSessions.toFixed(1);
+    renderDauChart(data.daily || []);
+  }
+
+  function renderDauChart(daily) {
+    const labels = daily.map(d => d.date);
+    const counts = daily.map(d => d.count);
+    const ctx = document.getElementById('chart-dau').getContext('2d');
+    if (dauChart) dauChart.destroy();
+    dauChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [{
+          label: '일별 활성 사용자',
+          data: counts,
+          borderColor: '#0d6efd',
+          backgroundColor: 'rgba(13,110,253,.1)',
+          tension: 0.3,
+          fill: true
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+      }
+    });
+  }
+
+  /* ── 탭 전환 ── */
+  window.switchTab = async function (btn, tab) {
+    document.querySelectorAll('#stats-tabs .nav-link').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    ['intents', 'agents', 'users'].forEach(t => {
+      document.getElementById('tab-' + t).style.display = t === tab ? '' : 'none';
+    });
+    const from = document.getElementById('from-date').value;
+    const to   = document.getElementById('to-date').value;
+    if (from && to) {
+      if (tab === 'intents') await loadIntents(from, to);
+      else if (tab === 'agents') await loadAgents(from, to);
+      else if (tab === 'users') await loadUsers(from, to);
+    }
+  };
+
+  /* ── 기간 단축 버튼 ── */
+  window.setRange = function (days) {
+    const today = new Date();
+    const from  = new Date(today);
+    from.setDate(today.getDate() - days + 1);
+    document.getElementById('to-date').value   = toDateStr(today);
+    document.getElementById('from-date').value = toDateStr(from);
+  };
+
+  /* ── 유틸 ── */
+  function fmt(n) { return Number(n).toLocaleString(); }
+  function esc(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function toDateStr(d) { return d.toISOString().substring(0, 10); }
+  function fmtDt(iso) { return iso ? String(iso).substring(0, 16).replace('T', ' ') : ''; }
+})();
+</script>
+</section>
+</body>
+</html>

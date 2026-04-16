@@ -18,8 +18,12 @@ import org.hibernate.annotations.SQLRestriction;
 public class ChatbotPromptTemplate extends AuditEntity {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Comment("고유 ID")
+    private Long id;
+
     @Column(name = "template_code", length = 50)
-    @Comment("템플릿 코드")
+    @Comment("템플릿 코드 (사람이 식별하는 비즈니스 코드)")
     private String templateCode;
 
     @Column(name = "system_prompt", columnDefinition = "TEXT")

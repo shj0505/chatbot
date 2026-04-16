@@ -74,6 +74,9 @@ public class DataInitializer implements ApplicationRunner {
         // 6. UI Code 생성
         initUICode();
 
+        // 7. 챗봇 관리 메뉴 생성
+        initUriChatbot();
+
         log.info("Core data initialization completed.");
     }
 
@@ -140,6 +143,7 @@ public class DataInitializer implements ApplicationRunner {
             admin.setNickname(loginId);
             admin.setEmail(email);
             admin.setPasswordChangedAt(LocalDate.now());
+            admin.setPasswordUpdatedAt(java.time.LocalDateTime.now());
             admin.setAccountDisabled(false);
             admin.setLoginFailCount(0);
             admin.setAccountLock(false);
@@ -258,6 +262,69 @@ public class DataInitializer implements ApplicationRunner {
                 }
             }
         }
+    }
+
+    // ==================== URI 챗봇 관리 메뉴 초기화 ====================
+    private void initUriChatbot() {
+        if (uriRepository.findById("uri.admin.chatbot").isPresent()) {
+            log.info("Chatbot URIs already exist, skipping...");
+            return;
+        }
+
+        final String ADMIN = "uri.admin";
+        final String CHATBOT = "uri.admin.chatbot";
+
+        int order = 100;
+
+        // 챗봇 관리 (1-depth)
+        appendURI(CHATBOT, ADMIN, order++, "챗봇 관리", "/chatbot", true,
+                Set.of("ROLE_SUPER", "ROLE_MANAGER", "ROLE_STAFF"));
+
+        // ADM_01 대화 내역 조회 (read-only)
+        appendURI("uri.admin.chatbot.conversations", CHATBOT, order++, "대화 내역", "/admin/chatbotmessage/list", true,
+                Set.of("ROLE_SUPER", "ROLE_MANAGER", "ROLE_STAFF"));
+
+        // ADM_02 통계 대시보드 (read-only)
+        appendURI("uri.admin.chatbot.stats", CHATBOT, order++, "통계 대시보드", "/chatbot/stats", true,
+                Set.of("ROLE_SUPER", "ROLE_MANAGER", "ROLE_STAFF"));
+
+        // ADM_03 API 실행 로그 (read-only)
+        appendURI("uri.admin.chatbot.apilogs", CHATBOT, order++, "API 실행 로그", "/chatbot/apilogs", true,
+                Set.of("ROLE_SUPER", "ROLE_MANAGER"));
+
+        // ADM_04 인텐트 관리 (CRUD)
+        appendURI("uri.admin.chatbot.intents", CHATBOT, order++, "인텐트 관리", "/chatbot/intents", true,
+                Set.of("ROLE_SUPER", "ROLE_MANAGER"));
+        appendURI("uri.admin.chatbot.intents.create", "uri.admin.chatbot.intents", order++, "인텐트 등록", "/chatbot/intents/create", false,
+                Set.of("ROLE_SUPER", "ROLE_MANAGER"));
+        appendURI("uri.admin.chatbot.intents.update.{{pathVar}}", "uri.admin.chatbot.intents", order++, "인텐트 수정", "/chatbot/intents/{{pathVar}}", false,
+                Set.of("ROLE_SUPER", "ROLE_MANAGER"));
+
+        // ADM_05 응답 문구 관리 (CRUD)
+        appendURI("uri.admin.chatbot.scenarios", CHATBOT, order++, "응답 문구 관리", "/chatbot/scenarios", true,
+                Set.of("ROLE_SUPER", "ROLE_MANAGER"));
+        appendURI("uri.admin.chatbot.scenarios.create", "uri.admin.chatbot.scenarios", order++, "응답 문구 등록", "/chatbot/scenarios/create", false,
+                Set.of("ROLE_SUPER", "ROLE_MANAGER"));
+        appendURI("uri.admin.chatbot.scenarios.update.{{pathVar}}", "uri.admin.chatbot.scenarios", order++, "응답 문구 수정", "/chatbot/scenarios/{{pathVar}}", false,
+                Set.of("ROLE_SUPER", "ROLE_MANAGER"));
+
+        // ADM_06 프롬프트 관리 (CRUD)
+        appendURI("uri.admin.chatbot.prompts", CHATBOT, order++, "프롬프트 관리", "/chatbot/prompts", true,
+                Set.of("ROLE_SUPER", "ROLE_MANAGER"));
+        appendURI("uri.admin.chatbot.prompts.create", "uri.admin.chatbot.prompts", order++, "프롬프트 등록", "/chatbot/prompts/create", false,
+                Set.of("ROLE_SUPER", "ROLE_MANAGER"));
+        appendURI("uri.admin.chatbot.prompts.update.{{pathVar}}", "uri.admin.chatbot.prompts", order++, "프롬프트 수정", "/chatbot/prompts/{{pathVar}}", false,
+                Set.of("ROLE_SUPER", "ROLE_MANAGER"));
+
+        // ADM_07 라우팅 규칙 관리 (CRUD - 구현 예정)
+        appendURI("uri.admin.chatbot.routingrules", CHATBOT, order++, "라우팅 규칙 관리", "/chatbot/routingrules", true,
+                Set.of("ROLE_SUPER", "ROLE_MANAGER"));
+        appendURI("uri.admin.chatbot.routingrules.create", "uri.admin.chatbot.routingrules", order++, "라우팅 규칙 등록", "/chatbot/routingrules/create", false,
+                Set.of("ROLE_SUPER", "ROLE_MANAGER"));
+        appendURI("uri.admin.chatbot.routingrules.update.{{pathVar}}", "uri.admin.chatbot.routingrules", order++, "라우팅 규칙 수정", "/chatbot/routingrules/{{pathVar}}", false,
+                Set.of("ROLE_SUPER", "ROLE_MANAGER"));
+
+        log.info("Created Chatbot URI menu structure");
     }
 
     // ==================== URI Front 메뉴 초기화 ====================

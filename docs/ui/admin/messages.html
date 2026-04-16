@@ -131,33 +131,6 @@
             text-align: center
         }
 
-        .nav-badge {
-            margin-left: auto;
-            background: rgba(255, 255, 255, .15);
-            color: #fff;
-            font-size: 10px;
-            font-weight: 700;
-            padding: 2px 7px;
-            border-radius: 10px
-        }
-
-        .nav-badge.live {
-            background: #e53e3e;
-            animation: pulse 1.5s infinite
-        }
-
-        @keyframes pulse {
-
-            0%,
-            100% {
-                opacity: 1
-            }
-
-            50% {
-                opacity: .5
-            }
-        }
-
         .main {
             flex: 1;
             display: flex;
@@ -370,7 +343,8 @@
         }
 
         .msg-row {
-            border-bottom: 1px solid #f5f6f8
+            border-bottom: 1px solid #f5f6f8;
+            transition: opacity .2s
         }
 
         .msg-row:last-child {
@@ -379,6 +353,11 @@
 
         .msg-row:hover {
             background: #fafbfc
+        }
+
+        .msg-row.inactive {
+            opacity: .6;
+            background: #fcfcfc
         }
 
         .msg-row td {
@@ -447,6 +426,56 @@
         .tag-greeting {
             background: #e8f9f1;
             color: #0d9e62
+        }
+
+        /* Toggle Switch */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 34px;
+            height: 20px
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 20px
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 14px;
+            width: 14px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%
+        }
+
+        input:checked+.slider {
+            background-color: var(--primary)
+        }
+
+        input:focus+.slider {
+            box-shadow: 0 0 1px var(--primary)
+        }
+
+        input:checked+.slider:before {
+            transform: translateX(14px)
         }
 
         .edit-btn {
@@ -552,7 +581,6 @@
                 <div class="topbar-title">💬 응답 문구 관리</div>
                 <div class="topbar-right">
                     <button class="btn btn-outline btn-sm" onclick="exportAll()">📥 전체 내보내기</button>
-                    <button class="btn btn-primary btn-sm" onclick="saveAll()">✅ 전체 저장</button>
                 </div>
             </div>
 
@@ -588,6 +616,7 @@
                                         <th style="width:40px">#</th>
                                         <th style="width:180px">키 (Key)</th>
                                         <th style="width:80px">유형</th>
+                                        <th style="width:70px">상태</th>
                                         <th>문구 내용</th>
                                         <th style="width:90px">작업</th>
                                     </tr>
@@ -606,32 +635,27 @@
     <script>
         const MESSAGES = [
             // 인사말
-            { key: 'greeting.welcome', category: '인사말', type: 'greeting', text: '안녕하세요! 풀무원 디자인밀 AI 어시스턴트입니다. 무엇을 도와드릴까요? 😊' },
-            { key: 'greeting.return', category: '인사말', type: 'greeting', text: '다시 오셨군요! 오늘도 건강한 하루 되세요. 무엇이 궁금하신가요?' },
-            { key: 'greeting.closing', category: '인사말', type: 'greeting', text: '이용해 주셔서 감사합니다. 오늘도 건강한 하루 보내세요! 🌿' },
+            { id: 1, key: 'greeting.welcome', category: '인사말', type: 'greeting', status: 'active', text: '안녕하세요! 풀무원 디자인밀 AI 어시스턴트입니다. 무엇을 도와드릴까요? 😊' },
+            { id: 2, key: 'greeting.return', category: '인사말', type: 'greeting', status: 'active', text: '다시 오셨군요! 오늘도 건강한 하루 되세요. 무엇이 궁금하신가요?' },
+            { id: 3, key: 'greeting.closing', category: '인사말', type: 'greeting', status: 'active', text: '이용해 주셔서 감사합니다. 오늘도 건강한 하루 보내세요! 🌿' },
             // 시스템
-            { key: 'system.thinking', category: '시스템', type: 'sys', text: '잠시만 기다려 주세요...' },
-            { key: 'system.escalation', category: '시스템', type: 'sys', text: '상담사에게 연결해 드리겠습니다. 잠시 기다려 주세요.' },
-            { key: 'system.session_expired', category: '시스템', type: 'sys', text: '세션이 만료되었습니다. 다시 시작하시려면 처음 화면으로 돌아가 주세요.' },
-            { key: 'system.outside_hours', category: '시스템', type: 'sys', text: '현재 운영 시간이 아닙니다. 평일 09:00~18:00 사이에 문의해 주세요.' },
+            { id: 4, key: 'system.thinking', category: '시스템', type: 'sys', status: 'active', text: '잠시만 기다려 주세요...' },
+            { id: 5, key: 'system.escalation', category: '시스템', type: 'sys', status: 'inactive', text: '상담사에게 연결해 드리겠습니다. 잠시 기다려 주세요.' },
+            { id: 6, key: 'system.session_expired', category: '시스템', type: 'sys', status: 'active', text: '세션이 만료되었습니다. 다시 시작하시려면 처음 화면으로 돌아가 주세요.' },
+            { id: 7, key: 'system.outside_hours', category: '시스템', type: 'sys', status: 'active', text: '현재 운영 시간이 아닙니다. 평일 09:00~18:00 사이에 문의해 주세요.' },
             // 버튼
-            { key: 'button.confirm', category: '버튼', type: 'btn', text: '확인' },
-            { key: 'button.cancel', category: '버튼', type: 'btn', text: '취소' },
-            { key: 'button.retry', category: '버튼', type: 'btn', text: '다시 시도' },
-            { key: 'button.more', category: '버튼', type: 'btn', text: '더 보기' },
-            { key: 'button.agent_connect', category: '버튼', type: 'btn', text: '상담사 연결' },
+            { id: 8, key: 'button.confirm', category: '버튼', type: 'btn', status: 'active', text: '확인' },
+            { id: 9, key: 'button.cancel', category: '버튼', type: 'btn', status: 'active', text: '취소' },
+            { id: 10, key: 'button.retry', category: '버튼', type: 'btn', status: 'active', text: '다시 시도' },
             // 오류
-            { key: 'error.generic', category: '오류', type: 'err', text: '죄송합니다, 일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.' },
-            { key: 'error.not_understood', category: '오류', type: 'err', text: '말씀하신 내용을 정확히 이해하지 못했습니다. 다시 말씀해 주시겠어요?' },
-            { key: 'error.api_failed', category: '오류', type: 'err', text: '정보를 가져오는 데 실패했습니다. 잠시 후 다시 시도해 주세요.' },
-            { key: 'error.forbidden', category: '오류', type: 'err', text: '해당 요청은 처리할 수 없습니다. 고객센터(1588-0000)로 문의해 주세요.' },
+            { id: 11, key: 'error.generic', category: '오류', type: 'err', status: 'active', text: '죄송합니다, 일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.' },
+            { id: 12, key: 'error.not_understood', category: '오류', type: 'err', status: 'active', text: '말씀하신 내용을 정확히 이해하지 못했습니다. 다시 말씀해 주시겠어요?' },
+            { id: 13, key: 'error.api_failed', category: '오류', type: 'err', status: 'active', text: '정보를 가져오는 데 실패했습니다. 잠시 후 다시 시도해 주세요.' },
             // 배송
-            { key: 'delivery.change_success', category: '배송', type: 'sys', text: '✅ 배송일이 {{date}}로 변경되었습니다.' },
-            { key: 'delivery.change_cancelled', category: '배송', type: 'sys', text: '배송일 변경을 취소했습니다.' },
-            { key: 'delivery.pause_success', category: '배송', type: 'sys', text: '배송이 {{date}}까지 일시 정지되었습니다.' },
+            { id: 14, key: 'delivery.change_success', category: '배송', type: 'sys', status: 'active', text: '✅ 배송일이 {{date}}로 변경되었습니다.' },
+            { id: 15, key: 'delivery.change_cancelled', category: '배송', type: 'sys', status: 'active', text: '배송일 변경을 취소했습니다.' },
             // 영양
-            { key: 'nutrition.intro', category: '영양', type: 'sys', text: '영양 상담을 도와드릴게요! 궁금하신 영양 성분, 식단 정보를 말씀해 주세요.' },
-            { key: 'nutrition.followup', category: '영양', type: 'sys', text: '더 궁금한 영양 정보가 있으신가요?' },
+            { id: 16, key: 'nutrition.intro', category: '영양', type: 'sys', status: 'active', text: '영양 상담을 도와드릴게요! 궁금하신 영양 성분, 식단 정보를 말씀해 주세요.' }
         ];
 
         const CATEGORIES = ['전체', ...new Set(MESSAGES.map(m => m.category))];
@@ -670,10 +694,16 @@
             const typeBadge = { sys: '<span class="tag tag-sys">시스템</span>', btn: '<span class="tag tag-btn">버튼</span>', err: '<span class="tag tag-err">오류</span>', greeting: '<span class="tag tag-greeting">인사말</span>' };
             document.getElementById('msg-body').innerHTML = list.map((m, i) => {
                 const realIdx = MESSAGES.indexOf(m);
-                return `<tr class="msg-row" onclick="selectRow(${realIdx})">
+                return `<tr class="msg-row ${m.status === 'inactive' ? 'inactive' : ''}" onclick="selectRow(${realIdx})">
                 <td style="color:var(--text-muted);font-size:11px">${i + 1}</td>
                 <td><span class="msg-key">${m.key}</span></td>
                 <td>${typeBadge[m.type] || ''}</td>
+                <td onclick="event.stopPropagation()">
+                    <label class="switch">
+                        <input type="checkbox" ${m.status === 'active' ? 'checked' : ''} onchange="toggleStatus(${realIdx})">
+                        <span class="slider"></span>
+                    </label>
+                </td>
                 <td>
                     <div class="msg-text" id="text-${realIdx}">${m.text}</div>
                     <textarea class="msg-text-edit" id="edit-${realIdx}" rows="2">${m.text}</textarea>
@@ -692,6 +722,13 @@
             document.getElementById('preview-text').textContent = MESSAGES[idx].text;
         }
 
+        function toggleStatus(idx) {
+            const m = MESSAGES[idx];
+            m.status = m.status === 'active' ? 'inactive' : 'active';
+            applyFilter();
+            showToast(`문구가 ${m.status === 'active' ? '활성화' : '비활성화'} 되었습니다.`);
+        }
+
         function startEdit(e, idx) {
             e.stopPropagation();
             document.getElementById(`text-${idx}`).style.display = 'none';
@@ -704,16 +741,19 @@
         function saveInline(e, idx) {
             e.stopPropagation();
             const val = document.getElementById(`edit-${idx}`).value.trim();
+            if (!val) {
+                showToast('❌ 문구 내용을 입력해주세요.');
+                return;
+            }
             MESSAGES[idx].text = val;
             document.getElementById(`text-${idx}`).textContent = val;
             document.getElementById(`text-${idx}`).style.display = '';
             document.getElementById(`edit-${idx}`).style.display = 'none';
             document.getElementById(`editbtn-${idx}`).style.display = '';
             document.getElementById(`savebtn-${idx}`).style.display = 'none';
-            showToast('문구가 수정되었습니다.');
+            showToast('✅ 문구가 수정되었습니다.');
         }
 
-        function saveAll() { showToast('✅ 전체 문구가 저장되었습니다.'); }
         function exportAll() { showToast('📥 messages.json 내보내기 완료 (시뮬레이션)'); }
         function showToast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 3000); }
 

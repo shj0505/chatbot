@@ -36,13 +36,17 @@ public class ChatbotActionLog {
     @Comment("세션 ID")
     private String sessionId;
 
-    @Column(name = "message_id", length = 50)
-    @Comment("관련 메시지 ID")
-    private String messageId;
+    @Column(name = "chatbot_message_id")
+    @Comment("트리거 메시지 ID (chatbot_message.id FK)")
+    private Long chatbotMessageId;
 
     @Column(name = "api_code", length = 50)
     @Comment("호출 API 코드 (get_order_list 등)")
     private String apiCode;
+
+    @Column(name = "action_step", length = 10)
+    @Comment("실행 단계 (CONFIRM / EXECUTE)")
+    private String actionStep;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "request_data", columnDefinition = "JSON")

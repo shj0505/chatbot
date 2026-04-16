@@ -5,28 +5,172 @@
 
 <head>
   <title>관리자 홈</title>
+  <style>
+    .home-welcome {
+      background: linear-gradient(135deg, #1DB97A, #0d9e62);
+      border-radius: 12px;
+      padding: 28px 32px;
+      color: #fff;
+      margin-bottom: 28px;
+    }
+    .home-welcome .role-badge {
+      background: rgba(255,255,255,.2);
+      color: #fff;
+      font-size: 11px;
+      padding: 3px 10px;
+      border-radius: 20px;
+    }
+    .feature-card {
+      border: 1.5px solid #e8ecf0;
+      border-radius: 12px;
+      cursor: default;
+      transition: box-shadow .2s;
+    }
+    .feature-card:hover {
+      box-shadow: 0 4px 16px rgba(0,0,0,.07);
+    }
+    .feature-icon-box {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+    .icon-ops  { background: #e8f9f1; }
+    .icon-blue { background: #eff6ff; }
+    .icon-purple { background: #ede9fe; }
+    .adm-code {
+      font-size: 10px;
+      color: #636e72;
+      font-family: monospace;
+      margin-bottom: 4px;
+    }
+    .priority-high   { background: #e8f9f1; color: #0d9e62; }
+    .priority-mid    { background: #eff6ff; color: #1d4ed8; }
+    .priority-low    { background: #f1f3f5; color: #636e72; }
+    .pending-badge {
+      font-size: 10px;
+      background: #f1f3f5;
+      color: #636e72;
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .06em;
+      color: #636e72;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+  </style>
 </head>
 
 <body>
 
 <section layout:fragment="content">
-  <div class="card">
-    <div class="card-body">
-      <h4 class="card-title mb-3">
-        <i class="bi bi-person-circle"></i>
-        안녕하세요, <span sec:authentication="name" class="text-primary"></span> 님
-      </h4>
-      <p class="card-text">
-        관리자 메인에 오신걸 환영합니다. 부여된 역할에 따라 메뉴 이용이 제한되는 점에 유의해주세요.
-      </p>
-      <hr>
-      <div class="mb-0">
-        <strong><i class="bi bi-shield-check"></i> 역할:</strong>
-        <span th:each="role, status : ${loginUserRoles}"
-              th:text="${role} + ${!status.last ? ', ': ''}"
-              class="badge bg-secondary ms-1"></span>
-      </div>
+  <style>
+    .hero {
+      background: linear-gradient(135deg, #1A1A2E 0%, #16213e 50%, #0f3460 100%);
+      border-radius: 20px;
+      padding: 36px 40px;
+      margin-bottom: 32px;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+      border: none;
+    }
+    .hero::before {
+      content: ''; position: absolute; right: -40px; top: -40px; width: 280px; height: 280px;
+      background: radial-gradient(circle, rgba(29, 185, 122, .25) 0%, transparent 70%); border-radius: 50%
+    }
+    .hero-text h1 { font-size: 26px; font-weight: 900; margin-bottom: 8px; color: #fff; }
+    .hero-text h1 span { color: var(--primary) }
+    .hero-text p { font-size: 13px; opacity: .7; line-height: 1.7; max-width: 480px; color: #fff; }
+
+    .section-hd { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; margin-top: 32px; }
+    .section-hd-bar { width: 4px; height: 22px; border-radius: 2px; background: var(--primary); }
+    .section-hd-title { font-size: 15px; font-weight: 700; color: var(--text-dark); }
+
+    .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+    .menu-card {
+      background: #fff; border-radius: 16px; border: 1.5px solid var(--border-color);
+      padding: 24px; transition: all .2s; text-decoration: none; color: inherit;
+      display: flex; flex-direction: column; gap: 12px; position: relative;
+    }
+    .menu-card:hover { box-shadow: 0 8px 32px rgba(0, 0, 0, .09); transform: translateY(-2px); border-color: var(--primary); }
+    .card-icon { width: 48px; height: 48px; border-radius: 12px; background: var(--primary-light); display: flex; align-items: center; justify-content: center; font-size: 24px; }
+    .card-menu-name { font-size: 17px; font-weight: 700; color: var(--text-dark); }
+    .card-desc { font-size: 13px; color: var(--text-secondary); line-height: 1.6; }
+    .card-link { font-size: 12px; font-weight: 700; color: var(--primary); margin-top: 8px; display: flex; align-items: center; gap: 4px; }
+  </style>
+
+  <!-- Hero Section -->
+  <div class="hero">
+    <div class="hero-text">
+      <h1>디자인밀 <span>AI 관리자 콘솔</span></h1>
+      <p>AI 챗봇의 운영·설정·분석을 위한 통합 관리 플랫폼입니다.<br>
+        실시간 대화 모니터링부터 인텐트 최적화까지 한곳에서 관리하세요.</p>
     </div>
+    <div style="font-size: 80px; opacity: 0.15;">🌿</div>
+  </div>
+
+  <!-- Analytics & Monitoring -->
+  <div class="section-hd">
+    <div class="section-hd-bar"></div>
+    <div class="section-hd-title">분석 · 모니터링</div>
+  </div>
+  <div class="cards-grid">
+    <a th:href="@{/chatbot/stats}" class="menu-card">
+      <div class="card-icon" style="background: #eff6ff;">📊</div>
+      <div class="card-menu-name">통계 대시보드</div>
+      <div class="card-desc">인텐트 인식률, 상담사 이관율, 응답 시간 등 챗봇 운영의 핵심 KPI 지표를 실시간 차트로 확인합니다.</div>
+      <div class="card-link" style="color: #3b82f6;">현황 확인하기 <i class="bi bi-arrow-right"></i></div>
+    </a>
+    <a th:href="@{/admin/chatbotmessage/list}" class="menu-card">
+      <div class="card-icon">💬</div>
+      <div class="card-menu-name">대화 내역 조회</div>
+      <div class="card-desc">사용자와 AI 간의 전체 대화 내용을 검토하고, 인텐트 분류 정확도와 사용자 만족도를 분석합니다.</div>
+      <div class="card-link">로그 확인하기 <i class="bi bi-arrow-right"></i></div>
+    </a>
+    <a th:href="@{/chatbot/apilogs}" class="menu-card">
+      <div class="card-icon" style="background: #fff3e0;">🔌</div>
+      <div class="card-menu-name">API 실행 로그</div>
+      <div class="card-desc">챗봇이 호출한 내부 API의 실행 결과와 응답 시간을 모니터링하여 시스템 안정성을 점검합니다.</div>
+      <div class="card-link" style="color: #f39c12;">실행 이력 보기 <i class="bi bi-arrow-right"></i></div>
+    </a>
+  </div>
+
+  <!-- AI Settings -->
+  <div class="section-hd">
+    <div class="section-hd-bar" style="background: #6366f1;"></div>
+    <div class="section-hd-title">AI 설정 관리</div>
+  </div>
+  <div class="cards-grid">
+    <a th:href="@{/chatbot/intents}" class="menu-card">
+      <div class="card-icon" style="background: #ede9fe;">🎯</div>
+      <div class="card-menu-name">인텐트 관리</div>
+      <div class="card-desc">AI가 인식할 사용자 의도(Intent)를 정의하고, 각 인텐트에 맞는 처리 방식과 에이전트를 연결합니다.</div>
+      <div class="card-link" style="color: #6366f1;">인텐트 설정 <i class="bi bi-arrow-right"></i></div>
+    </a>
+    <a th:href="@{/chatbot/scenarios}" class="menu-card">
+      <div class="card-icon" style="background: #ede9fe;">🎬</div>
+      <div class="card-menu-name">시나리오 관리</div>
+      <div class="card-desc">인텐트별 답변 시나리오를 설계하고, 스트리밍될 텍스트와 노출될 카드 UI 정보를 관리합니다.</div>
+      <div class="card-link" style="color: #6366f1;">시나리오 편집 <i class="bi bi-arrow-right"></i></div>
+    </a>
+    <a th:href="@{/chatbot/prompts}" class="menu-card">
+      <div class="card-icon" style="background: #ede9fe;">📝</div>
+      <div class="card-menu-name">프롬프트 관리</div>
+      <div class="card-desc">AI 에이전트의 페르소나와 답변 스타일을 결정하는 시스템 프롬프트를 버전별로 관리합니다.</div>
+      <div class="card-link" style="color: #6366f1;">프롬프트 설정 <i class="bi bi-arrow-right"></i></div>
+    </a>
   </div>
 </section>
 </body>

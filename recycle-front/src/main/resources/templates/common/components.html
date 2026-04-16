@@ -37,6 +37,8 @@
   <link rel="stylesheet" th:href="@{/assets/library/flatpickr/flatpickr.min.css}">
   <link rel="stylesheet" th:href="@{/assets/library/flatpickr/flatpickr.dark.css}">
   <script th:src="@{/assets/library/flatpickr/flatpickr.min.js}"></script>
+  <!-- Chart.js 4.x — CDN 방식, Maven/npm 의존성 없음 (FO_03 식단 차트) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 
   <script th:inline="javascript" th:each="flashMsg : ${session.flashAlertMessages}"
           th:if="${session.flashAlertMessages != null}">
@@ -52,10 +54,13 @@
     [[${#session.removeAttribute('flashAlertMessages')}]]
   </script>
 
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+
   <style type="text/css">
-    .active {
-      font-weight: bold;
-    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { font-family: 'Noto Sans KR', sans-serif; }
+    .active { font-weight: bold; }
   </style>
 </head>
 
@@ -68,102 +73,24 @@
  ██  ██  ██ ██ ██   ██  ██  ██   ██                ██   ██ ██      ██   ██ ██   ██ ██      ██   ██
   ██ ██   ████ ██   ██   ████   ██                 ██   ██ ███████ ██   ██ ██████  ███████ ██   ██
 -->
-<nav th:fragment="header">
-  <section style="background:#eee; border-radius: 1px;">
-    <h2>Header 영역</h2>
-
-    <p>
-      <strong>Current Locale</strong> :
-      <select name="localeSelect" onchange="localeChange(this);">
-        <option>언어 설정</option>
-        <option value="ko_KR" th:selected="${#locale.toString() == 'ko_KR'}">ko_KR</option>
-        <option value="en_US" th:selected="${#locale.toString() == 'en_US'}">en_US</option>
-      </select>
-    </p>
-
-    <p>
-      <strong>Current Device</strong> : [[${currentDevice}]]
-    </p>
-
-    <div>
-      <strong>Current Login User</strong> :
-      <p sec:authorize="isAnonymous()" th:remove="tag">
-        <a href="/login">[로그인]</a>
-      </p>
-      <p sec:authorize="isAuthenticated()" th:remove="tag">
-        <strong th:text="${#authentication.principal.nickname}">로그인 사용자명</strong>
-        <a href="/logout">[로그아웃]</a>
-        <a href="/user/info">[정보수정]</a>
-      </p>
-    </div>
-
-    <script th:inline="javascript">
-      function localeChange(oj) {
-        if (!oj.value) return;
-
-        location.href = new Uri(location.href).replaceQueryParam('lang', oj.value);
-      }
-    </script>
-    <ul th:if="${topNode != null}">
-      <li>
-        <a th:href="${topNode.uri}"
-           th:classappend="${topNode.uri eq currentURI.uri} ? 'active'">[[${#messages.msg(topNode.id)}]]</a>
-      </li>
-      <li th:each="menu : ${topNode.children}" th:if="${menu.showOnNavi}">
-        <!-- 자식 nodes 가 없는 경우 -->
-        <a th:if="${#lists.size(menu.children) == 0}"
-           th:classappend="${currentURI.id == menu.id}? 'active'" th:href="${menu.uri}"
-           th:text="${#messages.msg(menu.id)}">메뉴명</a>
-        <!-- 자식 nodes 가 있는 경우 -->
-        <a th:if="${#lists.size(menu.children) > 0}"
-           th:classappend="${@tmplUtil.containsCurrentURI(menuHierarchy, menu.id)}? 'active'"
-           th:href="${menu.uri}" th:text="${#messages.msg(menu.id)}">메뉴명</a>
-        <ul th:if="${#lists.size(menu.children) > 0}">
-          <li th:each="child : ${menu.children}" th:if="${child.showOnNavi}">
-            <a class="dropdown-item"
-               th:classappend="${@tmplUtil.containsCurrentURI(menuHierarchy, child.id)}? 'active'"
-               th:href="${child.uri}" th:text="${#messages.msg(child.id)}">메뉴명</a>
-          </li>
-        </ul>
-      </li>
-    </ul>
-  </section>
-</nav>
-
-<!--
-██████  ██████  ███████  █████  ██████   ██████ ██████  ██    ██ ███    ███ ██████
-██   ██ ██   ██ ██      ██   ██ ██   ██ ██      ██   ██ ██    ██ ████  ████ ██   ██
-██████  ██████  █████   ███████ ██   ██ ██      ██████  ██    ██ ██ ████ ██ ██████
-██   ██ ██   ██ ██      ██   ██ ██   ██ ██      ██   ██ ██    ██ ██  ██  ██ ██   ██
-██████  ██   ██ ███████ ██   ██ ██████   ██████ ██   ██  ██████  ██      ██ ██████
--->
-<div th:fragment="breadcrumb">
-  <div style="background:#eee;">
-    <h2>Breadcrumb 영역</h2>
-    <nav>
-      <ol>
-        <li th:each="item, status : ${menuHierarchy}"
-            th:classappend="${item.id == currentURI.id}? 'active'">
-          <a th:if="${item.id != currentURI.id}" th:href="${item.uri}">
-            <span th:remove="tag" th:text="${@tmplUtil.getUriTitle(item)}"></span>
-          </a>
-          <span th:if="${item.id == currentURI.id}" th:text="${@tmplUtil.getUriTitle(item)}" th:remove="tag"></span>
-        </li>
-      </ol>
-    </nav>
-  </div>
-</div>
-
-<!--
-██████   █████   ██████  ███████     ██   ██ ███████  █████  ██████  ██ ███    ██  ██████
-██   ██ ██   ██ ██       ██          ██   ██ ██      ██   ██ ██   ██ ██ ████   ██ ██
-██████  ███████ ██   ███ █████       ███████ █████   ███████ ██   ██ ██ ██ ██  ██ ██   ███
-██      ██   ██ ██    ██ ██          ██   ██ ██      ██   ██ ██   ██ ██ ██  ██ ██ ██    ██
-██      ██   ██  ██████  ███████     ██   ██ ███████ ██   ██ ██████  ██ ██   ████  ██████
--->
-<div th:fragment="pageHeading">
-  <h1 th:text="${#messages.msg(currentURI.id)}"></h1>
-</div>
+<header th:fragment="header" style="background:#fff; border-bottom:1px solid #e8ecf0; padding:0 40px; height:64px; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:100; box-shadow:0 2px 8px rgba(0,0,0,0.06);">
+  <a href="/" style="display:flex; align-items:center; gap:10px; font-size:20px; font-weight:700; color:#1DB97A; text-decoration:none;">
+    <div style="width:36px; height:36px; background:linear-gradient(135deg,#1DB97A,#0d9e62); border-radius:10px; display:flex; align-items:center; justify-content:center; color:#fff; font-size:18px;">🌿</div>
+    풀무원 디자인밀
+  </a>
+  <nav style="display:flex; align-items:center; gap:32px;">
+    <a href="/"       style="text-decoration:none; color:#636e72; font-size:14px; font-weight:500;" th:classappend="${currentURI != null && currentURI.uri == '/'} ? 'gnb-active'">홈</a>
+    <span style="color:#636e72; font-size:14px; font-weight:500; cursor:default;">상품</span>
+    <span style="color:#636e72; font-size:14px; font-weight:500; cursor:default;">푸드케어</span>
+    <span sec:authorize="isAnonymous()">
+      <a href="/login" style="text-decoration:none; color:#636e72; font-size:14px; font-weight:500;">마이페이지</a>
+    </span>
+    <span sec:authorize="isAuthenticated()">
+      <a href="/user/info" style="text-decoration:none; color:#1DB97A; font-size:14px; font-weight:500;" th:text="${#authentication.principal.nickname}">마이페이지</a>
+    </span>
+  </nav>
+  <style>.gnb-active { color:#1DB97A !important; font-weight:700 !important; }</style>
+</header>
 
 <!--
  ██████  ██████  ███████ ██████   █████  ████████ ██  ██████  ███    ██     ███    ███ ███████  ██████
@@ -185,10 +112,8 @@
 ██       ██████   ██████     ██    ███████ ██   ██
 -->
 <div th:fragment="footer">
-  <footer>
-    <div>
-      <span>&copy; 2022-Present All rights reserved</span>
-    </div>
+  <footer style="border-top:1px solid #e8ecf0; background:#fff; padding:24px 40px; text-align:center; font-size:12px; color:#b2bec3;">
+    © 2026 풀무원 디자인밀 | AI 챗봇 POC 데모 | Designmill by Pulmuone
   </footer>
 </div>
 

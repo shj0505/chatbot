@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="app.recycle.domain.chatbot.stats.ChatbotStatsMapper">
+
+    <!-- ─────────────────────────────────────────────────── -->
+    <!-- 실시간 KPI (오늘 기준)                              -->
+    <!-- ─────────────────────────────────────────────────── -->
+
+    <select id="selectKpi" resultType="app.recycle.domain.chatbot.stats.dto.KpiResponse">
+        SELECT
+            (SELECT COUNT(*)
+             FROM chatbot_session
+             WHERE DATE(created_at) = CURDATE()
+               AND is_deleted = false) AS totalSessions,
+
+            (SELECT AVG(confidence)
+             FROM chatbot_message
+             WHERE DATE(created_at) = CURDATE()
+               AND role = 'ASSISTANT'
+               AND confidence IS NOT NULL
+               AND is_deleted = false) AS avgConfidence,
+
+            (SELECT AVG(elapsed_ms)
+             FROM chatbot_action_log
+             WHERE DATE(created_at) = CURDATE()) AS avgElapsedMs
+    </select>
+
+    <!-- ─────────────────────────────────────────────────── -->
+    <!-- 시간대별 대화 현황 (오늘)                            -->
+    <!-- ─────────────────────────────────────────────────── -->
+
+    <select id="selectHourlySessions" resultType="app.recycle.domain.chatbot.stats.dto.HourlySessionDto">
+        SELECT
+            HOUR(created_at) AS hour,
+            COUNT(*)         AS count
+        FROM chatbot_session
+        WHERE DATE(created_at) = CURDATE()
+          AND is_deleted = false
+        GROUP BY HOUR(created_at)
+        ORDER BY hour
+    </select>
+
+    <!-- ─────────────────────────────────────────────────── -->
+    <!-- 최근 오류 로그 (status_code >= 400)                 -->
+    <!-- ─────────────────────────────────────────────────── -->
+
+    <select id="selectRecentErrors" resultType="app.recycle.domain.chatbot.stats.dto.ErrorLogDto">
+        SELECT
+            session_id   AS sessionId,
+            api_code     AS apiCode,
+            action_step  AS actionStep,
+            status_code  AS statusCode,
+            elapsed_ms   AS elapsedMs,
+            created_at   AS createdAt
+        FROM chatbot_action_log
+        WHERE status_code >= 400
+        ORDER BY created_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- ─────────────────────────────────────────────────── -->
+    <!-- 기간별 인텐트 호출 현황                              -->
+    <!-- ─────────────────────────────────────────────────── -->
+
+    <select id="selectIntentStats" resultType="app.recycle.domain.chatbot.stats.dto.IntentStatDto">
+        SELECT
+            intent_code AS intentCode,
+            COUNT(*)    AS count,
+            ROUND(COUNT(*) * 100.0 / SUM(COUNT(*)) OVER(), 1) AS ratio
+        FROM chatbot_message
+        WHERE role = 'ASSISTANT'
+          AND intent_code IS NOT NULL
+          AND DATE(created_at) BETWEEN #{from} AND #{to}
+          AND is_deleted = false
+        GROUP BY intent_code
+        ORDER BY count DESC
+    </select>
+
+    <!-- ─────────────────────────────────────────────────── -->
+    <!-- 기간별 Agent(api_code) 성공률                       -->
+    <!-- ─────────────────────────────────────────────────── -->
+
+    <select id="selectAgentStats" resultType="app.recycle.domain.chatbot.stats.dto.AgentStatDto">
+        SELECT
+            api_code    AS apiCode,
+            COUNT(*)    AS total,
+            SUM(CASE WHEN status_code &lt; 400 THEN 1 ELSE 0 END)                              AS success,
+            ROUND(SUM(CASE WHEN status_code &lt; 400 THEN 1.0 ELSE 0 END) / COUNT(*) * 100, 1) AS successRate,
+            AVG(elapsed_ms)                                                                     AS avgElapsedMs
+        FROM chatbot_action_log
+        WHERE DATE(created_at) BETWEEN #{from} AND #{to}
+        GROUP BY api_code
+        ORDER BY total DESC
+    </select>
+
+    <!-- ─────────────────────────────────────────────────── -->
+    <!-- 이용고객 통계                                        -->
+    <!-- ─────────────────────────────────────────────────── -->
+
+    <select id="selectMau" resultType="long">
+        SELECT COUNT(DISTINCT user_id)
+        FROM chatbot_session
+        WHERE DATE(created_at) BETWEEN #{from} AND #{to}
+          AND user_id IS NOT NULL
+          AND is_deleted = false
+    </select>
+
+    <select id="selectNewUsers" resultType="long">
+        SELECT COUNT(DISTINCT user_id)
+        FROM chatbot_session
+        WHERE DATE(created_at) BETWEEN #{from} AND #{to}
+          AND user_id IS NOT NULL
+          AND is_deleted = false
+          AND user_id NOT IN (
+              SELECT DISTINCT user_id
+              FROM chatbot_session
+              WHERE DATE(created_at) &lt; #{from}
+                AND user_id IS NOT NULL
+                AND is_deleted = false
+          )
+    </select>
+
+    <select id="selectTotalSessions" resultType="long">
+        SELECT COUNT(*)
+        FROM chatbot_session
+        WHERE DATE(created_at) BETWEEN #{from} AND #{to}
+          AND is_deleted = false
+    </select>
+
+    <select id="selectDailyActiveUsers" resultType="app.recycle.domain.chatbot.stats.dto.DailyActiveDto">
+        SELECT
+            DATE_FORMAT(created_at, '%Y-%m-%d') AS date,
+            COUNT(DISTINCT user_id)             AS count
+        FROM chatbot_session
+        WHERE DATE(created_at) BETWEEN #{from} AND #{to}
+          AND user_id IS NOT NULL
+          AND is_deleted = false
+        GROUP BY DATE(created_at)
+        ORDER BY date
+    </select>
+
+</mapper>

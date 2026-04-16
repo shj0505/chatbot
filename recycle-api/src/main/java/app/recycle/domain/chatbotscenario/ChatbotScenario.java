@@ -22,19 +22,23 @@ public class ChatbotScenario extends AuditEntity {
     @Comment("고유 ID")
     private Long id;
 
-    @Column(name = "intent_code", length = 50, nullable = false)
-    @Comment("인텐트 코드")
-    private String intentCode;
+    @Column(name = "scenario_key", length = 100, unique = true)
+    @Comment("시나리오 키 (greeting.welcome, nutrition.brand_connect 등 — prefix가 카테고리)")
+    private String scenarioKey;
+
+    @Column(name = "category", length = 50)
+    @Comment("카테고리 (인사말 / 시스템 / 버튼 / 오류 등)")
+    private String category;
+
+    @Column(name = "type", length = 20)
+    @Comment("유형 코드 (greeting / sys / btn / err 등)")
+    private String type;
 
     @Column(name = "content", columnDefinition = "TEXT")
-    @Comment("응답 템플릿/고정 문구 (A유형 주로 사용)")
+    @Comment("응답 템플릿/고정 문구")
     private String content;
 
-    @Column(name = "version")
-    @Comment("버전")
-    private Integer version = 1;
-
-    @Column(name = "is_active")
-    @Comment("활성화 여부")
-    private Boolean isActive = true;
+    @Column(name = "status", length = 10)
+    @Comment("상태 (active / inactive / draft)")
+    private String status = "active";
 }

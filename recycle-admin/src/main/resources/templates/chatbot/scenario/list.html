@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" xmlns:th="http://www.thymeleaf.org"
+      layout:decorate="~{layout/layout}">
+<head>
+  <title>응답 문구 관리</title>
+  <style>
+    :root {
+      --primary: #1DB97A;
+      --primary-dark: #0d9e62;
+      --primary-light: #e8f9f1;
+      --text: #2d3436;
+      --text-muted: #636e72;
+      --border: #e8ecf0;
+      --bg: #F4F6F9;
+    }
+
+    #msg-wrap {
+      display: flex;
+      gap: 20px;
+      height: calc(100vh - 180px);
+      margin-top: 10px;
+    }
+
+    /* Left Panel */
+    #left-panel {
+      width: 280px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .search-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #fff;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 14px;
+    }
+
+    .search-box input {
+      border: none;
+      background: transparent;
+      font-size: 13px;
+      outline: none;
+      flex: 1;
+    }
+
+    .cat-card {
+      background: #fff;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .cat-hd {
+      padding: 14px 18px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border);
+      background: #fafbfc;
+    }
+
+    #cat-list .cat-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 18px;
+      cursor: pointer;
+      transition: background .12s;
+      border-bottom: 1px solid #f5f6f8;
+      font-size: 13px;
+    }
+
+    #cat-list .cat-item:last-child {
+      border-bottom: none;
+    }
+
+    #cat-list .cat-item:hover {
+      background: var(--bg);
+    }
+
+    #cat-list .cat-item.active {
+      background: var(--primary-light);
+      border-left: 3px solid var(--primary);
+      font-weight: 600;
+    }
+
+    .cat-icon {
+      font-size: 16px;
+      width: 24px;
+      text-align: center;
+    }
+
+    .cat-label {
+      flex: 1;
+    }
+
+    .cat-count {
+      font-size: 10px;
+      background: #f0f0f0;
+      padding: 2px 7px;
+      border-radius: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    /* Preview Card */
+    .preview-card {
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      border-radius: 14px;
+      padding: 20px;
+      color: #fff;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .preview-title {
+      font-size: 11px;
+      font-weight: 700;
+      opacity: .6;
+      margin-bottom: 14px;
+    }
+
+    .preview-label {
+      font-size: 10px;
+      opacity: .5;
+      margin-bottom: 4px;
+    }
+
+    #preview-bubble {
+      background: rgba(255, 255, 255, .1);
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 13px;
+      line-height: 1.6;
+      border-left: 3px solid var(--primary);
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    #preview-bubble.empty {
+      opacity: 0.5;
+      font-style: italic;
+    }
+
+    /* Right Panel */
+    #right-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .msg-card {
+      background: #fff;
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .msg-hd {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 22px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .msg-hd-title {
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    .msg-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .msg-table th {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-align: left;
+      padding: 10px 18px;
+      border-bottom: 1px solid var(--border);
+      background: #fafbfc;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .msg-row {
+      border-bottom: 1px solid #f5f6f8;
+      transition: background .2s;
+      cursor: pointer;
+    }
+
+    .msg-row:last-child {
+      border-bottom: none;
+    }
+
+    .msg-row:hover {
+      background: #fafbfc;
+    }
+
+    .msg-row.selected {
+      background: var(--primary-light) !important;
+    }
+
+    .msg-row.inactive {
+      opacity: .6;
+      background: #fcfcfc;
+    }
+
+    .msg-row td {
+      padding: 13px 18px;
+      vertical-align: top;
+    }
+
+    .msg-key {
+      font-size: 11px;
+      font-weight: 700;
+      font-family: monospace;
+      color: #6d28d9;
+      background: #f3f0ff;
+      padding: 2px 7px;
+      border-radius: 4px;
+      word-break: break-all;
+    }
+
+    .msg-text {
+      font-size: 13px;
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .msg-text-edit {
+      display: none;
+      width: 100%;
+      padding: 7px 10px;
+      border: 1.5px solid var(--primary);
+      border-radius: 8px;
+      font-size: 13px;
+      outline: none;
+      font-family: inherit;
+      resize: vertical;
+      min-height: 60px;
+    }
+
+    .msg-actions {
+      display: flex;
+      gap: 6px;
+      align-items: flex-start;
+    }
+
+    /* Tag Badges */
+    .tag {
+      display: inline-flex;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 600;
+    }
+    .tag-sys { background: #dbeafe; color: #1d4ed8; }
+    .tag-btn { background: #fef3c7; color: #92400e; }
+    .tag-err { background: #fee2e2; color: #b91c1c; }
+    .tag-greeting { background: #e8f9f1; color: #0d9e62; }
+    .tag-default { background: #f1f5f9; color: #475569; }
+
+    /* Toggle Switch */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 34px;
+      height: 20px;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: #ccc;
+      transition: .4s;
+      border-radius: 20px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 14px;
+      width: 14px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: .4s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider {
+      background-color: var(--primary);
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(14px);
+    }
+
+    .edit-btn {
+      background: #f4f6f9;
+      border: none;
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 11px;
+      cursor: pointer;
+      transition: background .12s;
+    }
+
+    .edit-btn:hover {
+      background: #e8ecf0;
+    }
+
+    .save-inline-btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 11px;
+      cursor: pointer;
+      display: none;
+    }
+
+    .btn-outline-custom {
+      background: #fff;
+      color: var(--text);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 16px;
+    }
+    .btn-outline-custom:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .btn-primary-custom {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 16px;
+    }
+    .btn-primary-custom:hover {
+      background: var(--primary-dark);
+    }
+  </style>
+</head>
+<body>
+<section layout:fragment="content">
+
+  <!-- 페이지 헤더 -->
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h5 class="mb-0">💬 응답 문구 관리</h5>
+      <small class="text-muted">시나리오 키 기반으로 챗봇 응답 문구를 관리합니다.</small>
+    </div>
+    <div class="d-flex gap-2">
+      <button class="btn btn-outline-custom btn-sm" onclick="exportAll()">📥 전체 내보내기</button>
+      <a href="/chatbot/scenarios/create" class="btn btn-primary-custom btn-sm">
+        <i class="bi bi-plus-lg me-1"></i>문구 추가
+      </a>
+    </div>
+  </div>
+
+  <div id="msg-wrap">
+
+    <!-- ─── 좌측 패널 ─── -->
+    <div id="left-panel">
+
+      <!-- 키워드 검색 -->
+      <div class="search-box">
+        <span>🔍</span>
+        <input type="text" id="search-q" placeholder="문구 키 또는 내용 검색...">
+      </div>
+
+      <!-- 카테고리 목록 -->
+      <div class="cat-card">
+        <div class="cat-hd">문구 카테고리</div>
+        <div id="cat-list">
+          <!-- JS에서 렌더링 -->
+        </div>
+      </div>
+
+      <!-- 선택 행 미리보기 -->
+      <div class="preview-card">
+        <div class="preview-title">💬 선택된 문구 미리보기</div>
+        <div class="preview-label">챗봇 UI 표시 예시</div>
+        <div id="preview-bubble" class="empty">항목을 선택하면 미리보기가 표시됩니다.</div>
+      </div>
+
+    </div><!-- /left-panel -->
+
+    <!-- ─── 우측 패널 ─── -->
+    <div id="right-panel">
+      <div class="msg-card">
+        <div class="msg-hd">
+          <div class="msg-hd-title" id="cat-title">전체 문구</div>
+          <span id="msg-count" style="font-size:12px;color:var(--text-muted)">0개</span>
+        </div>
+        <div style="overflow-y:auto;flex:1">
+          <table class="msg-table">
+            <thead>
+              <tr>
+                <th style="width:40px">#</th>
+                <th style="width:180px">키 (Key)</th>
+                <th style="width:80px">유형</th>
+                <th style="width:70px">상태</th>
+                <th>문구 내용</th>
+                <th style="width:90px">작업</th>
+              </tr>
+            </thead>
+            <tbody id="msg-body">
+              <tr><td colspan="6" class="text-center text-muted py-4">로딩 중...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div><!-- /right-panel -->
+
+  </div>
+
+  <!-- 토스트 컨테이너 -->
+  <div id="toast-wrap" style="position:fixed;bottom:24px;right:24px;z-index:9999"></div>
+
+</section>
+
+<section layout:fragment="script">
+<script>
+(function () {
+  let allData = [];
+  let currentCategory = 'ALL';
+  let selectedId = null;
+
+  const ICONS = { 'ALL': '📋', '인사말': '👋', '시스템': '⚙️', '버튼': '🔘', '오류': '🚨', '배송': '🚚', '영양': '🥗', '기타': '💬' };
+  const TYPE_BADGES = {
+    sys: '<span class="tag tag-sys">시스템</span>',
+    btn: '<span class="tag tag-btn">버튼</span>',
+    err: '<span class="tag tag-err">오류</span>',
+    greeting: '<span class="tag tag-greeting">인사말</span>'
+  };
+
+  /* ── 초기 로드 ── */
+  function loadAll() {
+    fetch('/api/admin/chatbot/scenarios?size=500')
+      .then(r => r.json())
+      .then(page => {
+        allData = page.content || [];
+        renderCategories();
+        applyFilter();
+      });
+  }
+
+  /* ── 카테고리 렌더링 ── */
+  function renderCategories() {
+    const counts = { ALL: allData.length };
+    allData.forEach(s => {
+      const cat = s.category || '기타';
+      counts[cat] = (counts[cat] || 0) + 1;
+    });
+
+    const list = document.getElementById('cat-list');
+    list.innerHTML = '';
+
+    function createCatItem(cat, label, count) {
+      const div = document.createElement('div');
+      div.className = 'cat-item' + (cat === currentCategory ? ' active' : '');
+      div.innerHTML = `
+        <span class="cat-icon">${ICONS[label] || ICONS['기타']}</span>
+        <span class="cat-label">${label}</span>
+        <span class="cat-count">${count}</span>
+      `;
+      div.onclick = () => {
+        currentCategory = cat;
+        renderCategories();
+        applyFilter();
+      };
+      return div;
+    }
+
+    list.appendChild(createCatItem('ALL', '전체', counts['ALL']));
+    Object.keys(counts).filter(k => k !== 'ALL').sort().forEach(cat => {
+      list.appendChild(createCatItem(cat, cat, counts[cat]));
+    });
+  }
+
+  /* ── 복합 필터 ── */
+  function applyFilter() {
+    const q = document.getElementById('search-q').value.toLowerCase();
+    let list = allData;
+    if (currentCategory !== 'ALL') {
+      list = list.filter(s => (s.category || '기타') === currentCategory);
+    }
+    if (q) {
+      list = list.filter(s =>
+        (s.scenarioKey || '').toLowerCase().includes(q) ||
+        (s.content || '').toLowerCase().includes(q)
+      );
+    }
+    document.getElementById('cat-title').textContent = currentCategory === 'ALL' ? '전체 문구' : `${currentCategory} 문구`;
+    document.getElementById('msg-count').textContent = `${list.length}개`;
+    renderTable(list);
+  }
+
+  /* ── 테이블 렌더링 ── */
+  function renderTable(list) {
+    const tbody = document.getElementById('msg-body');
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">문구가 없습니다.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = list.map((s, i) => {
+      const isActive = s.status === 'active';
+      const typeHtml = TYPE_BADGES[s.type] || `<span class="tag tag-default">${escHtml(s.type || '일반')}</span>`;
+      const rowCls = 'msg-row' + (!isActive ? ' inactive' : '') + (selectedId === s.id ? ' selected' : '');
+      
+      return `
+      <tr id="row-${s.id}" class="${rowCls}" onclick="selectRow(${s.id})">
+        <td style="color:var(--text-muted);font-size:11px">${i + 1}</td>
+        <td><span class="msg-key">${escHtml(s.scenarioKey || '')}</span></td>
+        <td>${typeHtml}</td>
+        <td onclick="event.stopPropagation()">
+          <label class="switch">
+            <input type="checkbox" ${isActive ? 'checked' : ''} onchange="toggleStatus(${s.id}, '${s.status}')">
+            <span class="slider"></span>
+          </label>
+        </td>
+        <td>
+          <div class="msg-text" id="view-${s.id}">${escHtml(s.content || '')}</div>
+          <textarea class="msg-text-edit" id="edit-${s.id}" rows="3">${escHtml(s.content || '')}</textarea>
+        </td>
+        <td>
+          <div class="msg-actions">
+            <button class="edit-btn" id="btn-edit-${s.id}" onclick="event.stopPropagation();startEdit(${s.id})">✏️ 편집</button>
+            <button class="save-inline-btn" id="btn-save-${s.id}" onclick="event.stopPropagation();saveInline(${s.id})">저장</button>
+          </div>
+        </td>
+      </tr>`;
+    }).join('');
+  }
+
+  /* ── 행 선택 → 미리보기 ── */
+  window.selectRow = function (id) {
+    selectedId = id;
+    document.querySelectorAll('.msg-row').forEach(r => r.classList.remove('selected'));
+    const row = document.getElementById('row-' + id);
+    if (row) row.classList.add('selected');
+    
+    const s = allData.find(x => x.id === id);
+    const bubble = document.getElementById('preview-bubble');
+    if (s && s.content) {
+      bubble.textContent = s.content;
+      bubble.classList.remove('empty');
+    } else {
+      bubble.textContent = '내용 없음';
+      bubble.classList.add('empty');
+    }
+  };
+
+  /* ── 인라인 편집 ── */
+  window.startEdit = function (id) {
+    document.getElementById('view-' + id).style.display = 'none';
+    document.getElementById('edit-' + id).style.display = 'block';
+    document.getElementById('btn-edit-' + id).style.display = 'none';
+    document.getElementById('btn-save-' + id).style.display = 'block';
+    document.getElementById('edit-' + id).focus();
+  };
+
+  window.saveInline = function (id) {
+    const content = document.getElementById('edit-' + id).value;
+    if (!content.trim()) {
+      showToast('문구 내용을 입력해주세요.', true);
+      return;
+    }
+    
+    fetch(`/api/admin/chatbot/scenarios/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content })
+    }).then(r => {
+      if (!r.ok) throw new Error('저장 실패');
+      return r.json();
+    }).then(updated => {
+      const idx = allData.findIndex(x => x.id === id);
+      if (idx !== -1) allData[idx] = updated;
+      applyFilter();
+      if (selectedId === id) selectRow(id);
+      showToast('문구가 수정되었습니다.');
+    }).catch(() => showToast('저장에 실패했습니다.', true));
+  };
+
+  /* ── 상태 토글 ── */
+  window.toggleStatus = function (id, currentStatus) {
+    const newStatus = currentStatus === 'active' ? 'inactive' : 'active';
+    fetch(`/api/admin/chatbot/scenarios/${id}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: newStatus })
+    }).then(r => {
+      if (!r.ok) throw new Error('상태 변경 실패');
+      return r.json();
+    }).then(updated => {
+      const idx = allData.findIndex(x => x.id === id);
+      if (idx !== -1) allData[idx] = updated;
+      applyFilter();
+      showToast(updated.status === 'active' ? '활성화되었습니다.' : '비활성화되었습니다.');
+    }).catch(() => {
+      applyFilter(); // 롤백 느낌으로 새로고침
+      showToast('상태 변경에 실패했습니다.', true);
+    });
+  };
+
+  /* ── 기타 기능 ── */
+  window.exportAll = function() {
+    showToast('📥 전체 내보내기 기능은 준비 중입니다.');
+  };
+
+  window.showToast = function (msg, isErr) {
+    const div = document.createElement('div');
+    div.className = `alert alert-${isErr ? 'danger' : 'success'} shadow-sm py-2 px-3 mb-2`;
+    div.style.cssText = 'min-width:220px;font-size:.85rem;';
+    div.textContent = msg;
+    document.getElementById('toast-wrap').prepend(div);
+    setTimeout(() => {
+      div.style.opacity = '0';
+      div.style.transition = 'opacity 0.5s';
+      setTimeout(() => div.remove(), 500);
+    }, 3000);
+  };
+
+  function escHtml(str) {
+    if (!str) return '';
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  document.getElementById('search-q').addEventListener('input', applyFilter);
+
+  loadAll();
+})();
+</script>
+</section>
+</body>
+</html>

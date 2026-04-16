@@ -18,8 +18,12 @@ public class ChatbotPromptTemplateService {
 
     private final ChatbotPromptTemplateRepository chatbotPromptTemplateRepository;
 
-    public Optional<ChatbotPromptTemplate> getTemplate(String templateCode) {
-        return chatbotPromptTemplateRepository.findById(templateCode);
+    public Optional<ChatbotPromptTemplate> getTemplate(Long id) {
+        return chatbotPromptTemplateRepository.findById(id);
+    }
+
+    public Optional<ChatbotPromptTemplate> getTemplateByCode(String templateCode) {
+        return chatbotPromptTemplateRepository.findByTemplateCode(templateCode);
     }
 
     public Optional<ChatbotPromptTemplate> getActiveTemplate() {
@@ -40,7 +44,7 @@ public class ChatbotPromptTemplateService {
     }
 
     @Transactional
-    public void remove(List<String> ids) {
+    public void remove(List<Long> ids) {
         chatbotPromptTemplateRepository.softDeleteAllByIds(getCurrentUserId(), ids);
     }
 

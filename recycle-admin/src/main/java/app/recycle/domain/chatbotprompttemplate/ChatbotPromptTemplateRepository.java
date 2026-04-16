@@ -10,11 +10,13 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface ChatbotPromptTemplateRepository extends JpaRepository<ChatbotPromptTemplate, String>, JpaSpecificationExecutor<ChatbotPromptTemplate> {
+public interface ChatbotPromptTemplateRepository extends JpaRepository<ChatbotPromptTemplate, Long>, JpaSpecificationExecutor<ChatbotPromptTemplate> {
+
+    Optional<ChatbotPromptTemplate> findByTemplateCode(String templateCode);
 
     Optional<ChatbotPromptTemplate> findFirstByIsActiveTrueOrderByVersionDesc();
 
     @Modifying
-    @Query("UPDATE ChatbotPromptTemplate e SET e.isDeleted = true, e.deletedAt = CURRENT_TIMESTAMP, e.deletedBy = :deletedBy WHERE e.templateCode IN (:ids)")
-    void softDeleteAllByIds(String deletedBy, List<String> ids);
+    @Query("UPDATE ChatbotPromptTemplate e SET e.isDeleted = true, e.deletedAt = CURRENT_TIMESTAMP, e.deletedBy = :deletedBy WHERE e.id IN (:ids)")
+    void softDeleteAllByIds(String deletedBy, List<Long> ids);
 }

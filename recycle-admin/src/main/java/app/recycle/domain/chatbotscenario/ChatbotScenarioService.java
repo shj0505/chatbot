@@ -22,8 +22,8 @@ public class ChatbotScenarioService {
         return chatbotScenarioRepository.findById(id);
     }
 
-    public Optional<ChatbotScenario> getActiveScenario(String intentCode) {
-        return chatbotScenarioRepository.findFirstByIntentCodeAndIsActiveTrueOrderByVersionDesc(intentCode);
+    public Optional<ChatbotScenario> getActiveScenario(String scenarioKey) {
+        return chatbotScenarioRepository.findByScenarioKeyAndStatus(scenarioKey, "active");
     }
 
     public Page<ChatbotScenario> getScenarios(Specification<ChatbotScenario> spec, Pageable pageable) {

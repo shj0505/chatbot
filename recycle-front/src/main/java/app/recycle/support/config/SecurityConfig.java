@@ -53,6 +53,8 @@ public class SecurityConfig {
                         .requestMatchers("/user/register", "/api/public/**").permitAll()
                         .requestMatchers("/assets/**", "/webjars/**", "/favicon.ico").permitAll()
                         .requestMatchers("/content-disposition/**").permitAll()
+                        // 챗봇 채팅 — 비로그인 사용자도 접근 가능
+                        .requestMatchers("/chat").permitAll()
                         .anyRequest().authenticated())
                 .formLogin(form -> form
                         .loginPage("/login")
@@ -85,7 +87,9 @@ public class SecurityConfig {
                         .userDetailsService(frontDetailsService))
                 .sessionManagement(session -> session
                         .maximumSessions(1)
-                        .expiredUrl("/login?expired=true"));
+                        .expiredUrl("/login?expired=true"))
+                .headers(headers -> headers
+                        .frameOptions(frameOptions -> frameOptions.sameOrigin()));
 
         return http.build();
     }

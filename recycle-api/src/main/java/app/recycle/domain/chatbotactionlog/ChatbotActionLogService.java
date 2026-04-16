@@ -25,6 +25,10 @@ public class ChatbotActionLogService {
         return chatbotActionLogRepository.findAllBySessionIdOrderByCreatedAtAsc(sessionId);
     }
 
+    public List<ChatbotActionLog> getActionLogsByMessage(Long messageId) {
+        return chatbotActionLogRepository.findAllByChatbotMessageId(messageId);
+    }
+
     public Page<ChatbotActionLog> getActionLogs(Specification<ChatbotActionLog> spec, Pageable pageable) {
         return chatbotActionLogRepository.findAll(spec, pageable);
     }

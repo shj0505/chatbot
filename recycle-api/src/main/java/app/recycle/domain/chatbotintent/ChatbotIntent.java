@@ -26,21 +26,13 @@ public class ChatbotIntent extends AuditEntity {
     @Comment("인텐트명 (한글)")
     private String intentName;
 
-    @Column(name = "intent_group", length = 50)
-    @Comment("그룹 (ORDER / DELIVERY / NUTRITION / DIET / PRODUCT / CHALLENGE / CS)")
-    private String intentGroup;
-
     @Column(name = "action_type", length = 20)
     @Comment("기본 분기 유형 (PASS_THROUGH / DATA_TRANSFORM / AUTO_EXECUTE / CONFIRM_EXECUTE)")
     private String actionType;
 
-    @Column(name = "api_code", length = 50)
-    @Comment("연결 API 코드")
-    private String apiCode;
-
-    @Column(name = "template_code", length = 50)
-    @Comment("전용 프롬프트 코드 (NULL=공통 프롬프트 사용)")
-    private String templateCode;
+    @Column(name = "template_id")
+    @Comment("전용 프롬프트 템플릿 ID (NULL=공통 프롬프트 사용)")
+    private Long templateId;
 
     @Column(name = "use_yn")
     @Comment("사용 여부")

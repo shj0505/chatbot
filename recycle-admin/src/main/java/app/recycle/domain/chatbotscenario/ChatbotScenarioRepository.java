@@ -12,7 +12,7 @@ import java.util.Optional;
 @Repository
 public interface ChatbotScenarioRepository extends JpaRepository<ChatbotScenario, Long>, JpaSpecificationExecutor<ChatbotScenario> {
 
-    Optional<ChatbotScenario> findFirstByIntentCodeAndIsActiveTrueOrderByVersionDesc(String intentCode);
+    Optional<ChatbotScenario> findByScenarioKeyAndStatus(String scenarioKey, String status);
 
     @Modifying
     @Query("UPDATE ChatbotScenario e SET e.isDeleted = true, e.deletedAt = CURRENT_TIMESTAMP, e.deletedBy = :deletedBy WHERE e.id IN (:ids)")

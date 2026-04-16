@@ -39,6 +39,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                         // Mock API (Stub)
                         .requestMatchers("/mock/**").permitAll()
+                        // 챗봇 공개 API (chat 페이지 비로그인 허용)
+                        .requestMatchers("/api/chat/**").permitAll()
                         // Health check
                         .requestMatchers("/actuator/health").permitAll()
                         // 기존 API (임시 허용 - 점진적 마이그레이션용)

@@ -40,10 +40,6 @@ public class Admin extends AuditEntity {
         return this.loginFailCount;
     }
 
-    public LocalDateTime getPasswordUpdatedAt() {
-        return this.passwordChangedAt != null ? this.passwordChangedAt.atStartOfDay() : null;
-    }
-
     public Boolean getAccountLocked() {
         return this.accountLock;
     }
@@ -71,6 +67,10 @@ public class Admin extends AuditEntity {
     @Column
     @Comment("비밀번호 변경일")
     private LocalDate passwordChangedAt;
+
+    @Column
+    @Comment("비밀번호 최근 변경 일시")
+    private LocalDateTime passwordUpdatedAt;
 
     @Column
     @Comment("비활성화 여부")

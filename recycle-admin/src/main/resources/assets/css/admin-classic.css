@@ -5,61 +5,55 @@
 
 :root {
   /* 레이아웃 크기 */
-  --sidebar-width: 200px;
-  --header-height: 42px;
+  --sidebar-width: 220px;
+  --header-height: 60px;
 
   /* 폰트 크기 */
-  --font-size-base: 12px;
-  --font-size-xs: 10px;
-  --font-size-sm: 11px;
-  --font-size-md: 13px;
-  --font-size-lg: 14px;
+  --font-size-base: 13px;
+  --font-size-xs: 11px;
+  --font-size-sm: 12px;
+  --font-size-md: 14px;
+  --font-size-lg: 16px;
 
-  /* 라이트 모드 색상 */
-  --bg-body: #e8e8e8;
+  /* 핵심 색상 (Pulmuone Green Theme) */
+  --primary: #1DB97A;
+  --primary-dark: #0d9e62;
+  --primary-light: #e8f9f1;
+  --sidebar: #1A1A2E;
+  --bg-body: #F4F6F9;
   --bg-content: #fff;
-  --bg-sidebar: #2c3e50;
-  --bg-sidebar-header: #1a252f;
-  --bg-sidebar-menu: #34495e;
-  --bg-header: linear-gradient(to bottom, #f8f8f8, #e8e8e8);
+  --text-dark: #2d3436;
+  --text-secondary: #636e72;
+  --text-muted: #b2bec3;
+  --border-color: #e8ecf0;
+
+  /* 호환성 변수 */
+  --primary-color: var(--primary);
+  --bg-sidebar: var(--sidebar);
+  --bg-sidebar-header: #151525;
+  --bg-sidebar-menu: var(--sidebar);
+  --bg-header: #fff;
   --bg-panel: #fff;
   --bg-input: #fff;
-  --bg-table-header: linear-gradient(to bottom, #f8f8f8, #e8e8e8);
+  --bg-table-header: #f9fafb;
   --bg-table-row: #fff;
-  --bg-table-hover: #e8f4fd;
-  --bg-gray: #f0f0f0;
-  --border-color: #c0c0c0;
-  --border-light: #ddd;
-  --border-input: #ccc;
-  --text-dark: #333;
-  --text-secondary: #555;
-  --text-muted: #888;
-  --primary-color: #2980b9;
-  --success-color: #27ae60;
-  --warning-color: #f39c12;
-  --danger-color: #e74c3c;
+  --bg-table-hover: #f1f3f5;
+  --bg-gray: #f8f9fa;
+  --border-light: #f1f3f5;
+  --border-input: #dee2e6;
+  --success-color: #1DB97A;
+  --warning-color: #fdcb6e;
+  --danger-color: #ff7675;
 }
 
 [data-theme="dark"] {
-  --bg-body: #1a1a2e;
-  --bg-content: #16213e;
-  --bg-sidebar: #0f0f1a;
-  --bg-sidebar-header: #0a0a12;
-  --bg-sidebar-menu: #1a1a2e;
-  --bg-header: linear-gradient(to bottom, #1f1f3a, #16213e);
-  --bg-panel: #1f1f3a;
-  --bg-input: #252545;
-  --bg-table-header: linear-gradient(to bottom, #252545, #1f1f3a);
-  --bg-table-row: #1f1f3a;
-  --bg-table-hover: #2a2a4a;
-  --bg-gray: #252545;
-  --border-color: #3a3a5a;
-  --border-light: #2a2a4a;
-  --border-input: #3a3a5a;
-  --text-dark: #e8e8e8;
-  --text-secondary: #b0b0c0;
-  --text-muted: #707090;
-  --primary-color: #4a9eff;
+  --bg-body: #121212;
+  --bg-content: #1e1e1e;
+  --bg-sidebar: #0a0a0a;
+  --text-dark: #e0e0e0;
+  --text-secondary: #a0a0a0;
+  --border-color: #333;
+  --primary-color: #26d08a;
 }
 
 * {

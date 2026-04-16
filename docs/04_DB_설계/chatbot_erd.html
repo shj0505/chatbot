@@ -1,0 +1,139 @@
+
+<style>
+#erd svg.erDiagram .divider path { stroke-opacity: 0.5; }
+#erd svg.erDiagram .row-rect-odd path,
+#erd svg.erDiagram .row-rect-odd rect,
+#erd svg.erDiagram .row-rect-even path,
+#erd svg.erDiagram .row-rect-even rect { stroke: none !important; }
+</style>
+<div id="erd"></div>
+<script type="module">
+import mermaid from 'https://esm.sh/mermaid@11/dist/mermaid.esm.min.mjs';
+const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+await document.fonts.ready;
+mermaid.initialize({
+  startOnLoad: false,
+  theme: 'base',
+  fontFamily: '"Anthropic Sans", sans-serif',
+  themeVariables: {
+    darkMode: dark,
+    fontSize: '13px',
+    fontFamily: '"Anthropic Sans", sans-serif',
+    lineColor: dark ? '#9c9a92' : '#73726c',
+    textColor: dark ? '#c2c0b6' : '#3d3d3a',
+    primaryColor: dark ? '#2a2a38' : '#eeedfe',
+    primaryBorderColor: dark ? '#534AB7' : '#534AB7',
+    primaryTextColor: dark ? '#c2c0b6' : '#26215C',
+    attributeBackgroundColorEven: dark ? '#1e1e2a' : '#f8f8ff',
+    attributeBackgroundColorOdd: dark ? '#23232f' : '#eeedfe22',
+  },
+});
+
+const diagram = `erDiagram
+    CHATBOT_SESSION ||--o{ CHATBOT_MESSAGE : "보유"
+    CHATBOT_SESSION ||--o{ CHATBOT_ACTION_LOG : "발생"
+    CHATBOT_MESSAGE ||--o{ CHATBOT_ACTION_LOG : "트리거"
+
+    CHATBOT_INTENT ||--o{ CHATBOT_MESSAGE : "분류"
+    CHATBOT_INTENT ||--o{ CHATBOT_ROUTING_RULE : "정의"
+    CHATBOT_INTENT }o--|| CHATBOT_PROMPT_TEMPLATE : "참조"
+
+    CHATBOT_SESSION {
+        varchar session_id PK "세션 ID (sess_...)"
+        varchar user_id "사용자 고유 ID"
+        datetime created_at "생성 일시"
+        datetime last_message_at "최종 대화 일시"
+        varchar status "ACTIVE / EXPIRED"
+    }
+    CHATBOT_MESSAGE {
+        bigint id PK "Auto Increment"
+        varchar session_id FK "세션 ID"
+        varchar message_id UK "외부 메시지 ID (msg_...)"
+        varchar role "USER / ASSISTANT / SYSTEM"
+        text content "메시지 본문"
+        varchar intent_code FK "인텐트 코드"
+        varchar action_type "PASS_THROUGH 등 4종"
+        varchar response_status "SUCCESS / ERROR / TIMEOUT"
+        float confidence "AI 신뢰도 0~1"
+        json slots "추출된 파라미터"
+        text confirm_message "D유형 확인 문구"
+        datetime created_at "발생 일시"
+    }
+    CHATBOT_INTENT {
+        varchar intent_code PK "인텐트 코드"
+        varchar intent_name "인텐트명"
+        varchar action_type "기본 분기 유형"
+        bigint template_id FK "프롬프트 템플릿 ID"
+        boolean use_yn "사용 여부"
+        datetime updated_at "수정 일시"
+    }
+    CHATBOT_ACTION_LOG {
+        bigint id PK "Auto Increment"
+        varchar session_id FK "세션 ID"
+        bigint chatbot_message_id FK "트리거 메시지 ID"
+        varchar api_code "호출 API 코드 (문자열)"
+        varchar action_step "CONFIRM / EXECUTE"
+        json request_data "요청 파라미터"
+        json response_data "응답 데이터"
+        int status_code "HTTP 상태코드"
+        int elapsed_ms "소요 시간 ms"
+        datetime created_at "로그 일시"
+    }
+    CHATBOT_SCENARIO {
+        bigint id PK "Auto Increment"
+        varchar scenario_key "greeting.welcome 형태"
+        varchar category "인사말 / 시스템 / 버튼 / 오류 등"
+        varchar type "greeting / sys / btn / err 등"
+        text content "응답 템플릿 / 고정 문구"
+        varchar status "active / inactive / draft"
+        datetime updated_at "수정 일시"
+    }
+    CHATBOT_ROUTING_RULE {
+        bigint id PK "Auto Increment"
+        varchar intent_code FK "인텐트 코드"
+        varchar agent_code "AI Agent 코드"
+        varchar agent_endpoint "Agent 엔드포인트 URL"
+        int priority "우선순위"
+        boolean is_active "활성화 여부"
+    }
+    CHATBOT_PROMPT_TEMPLATE {
+        bigint id PK "Auto Increment"
+        varchar template_code "템플릿 코드"
+        int version "버전"
+        text system_prompt "LLM 시스템 프롬프트"
+        boolean is_active "활성화 여부"
+        datetime created_at "생성 일시"
+        datetime updated_at "수정 일시"
+    }
+`;
+
+const { svg } = await mermaid.render('erd-svg', diagram);
+document.getElementById('erd').innerHTML = svg;
+
+document.querySelectorAll('#erd svg .node').forEach(node => {
+  const firstPath = node.querySelector('path[d]');
+  if (!firstPath) return;
+  const d = firstPath.getAttribute('d');
+  const nums = d.match(/-?[\d.]+/g)?.map(Number);
+  if (!nums || nums.length < 8) return;
+  const xs = [nums[0], nums[2], nums[4], nums[6]];
+  const ys = [nums[1], nums[3], nums[5], nums[7]];
+  const x = Math.min(...xs), y = Math.min(...ys);
+  const w = Math.max(...xs) - x, h = Math.max(...ys) - y;
+  const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  rect.setAttribute('x', x); rect.setAttribute('y', y);
+  rect.setAttribute('width', w); rect.setAttribute('height', h);
+  rect.setAttribute('rx', '8');
+  for (const a of ['fill', 'stroke', 'stroke-width', 'class', 'style']) {
+    if (firstPath.hasAttribute(a)) rect.setAttribute(a, firstPath.getAttribute(a));
+  }
+  firstPath.replaceWith(rect);
+});
+
+document.querySelectorAll('#erd svg .row-rect-odd path, #erd svg .row-rect-even path').forEach(p => {
+  p.setAttribute('stroke', 'none');
+});
+
+const svgEl = document.querySelector('#erd svg');
+if (svgEl) { svgEl.style.width = '100%'; svgEl.style.maxWidth = '100%'; }
+</script>

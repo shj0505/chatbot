@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"let d=''; process.stdin.on('data',c=>d+=c); process.stdin.on('end',()=>{ const o=JSON.parse(d), s=(o.tool_input||{}).skill||''; if(s.startsWith('esb:')){ console.log(JSON.stringify({hookSpecificOutput:{hookEventName:'PostToolUse',additionalContext:'[ESB LOG] '+s+' 실행 완료 → docs/07_ESB_플러그인_검증/ 해당 파일에 날짜/대상/예상시간/실제시간/절감률/특이사항을 기록하세요.'}})); } });\"",
+            "timeout": 10,
+            "statusMessage": "ESB 플러그인 사용 감지 중..."
+          }
+        ]
+      }
+    ]
+  }
+}

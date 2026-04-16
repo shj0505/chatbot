@@ -73,7 +73,7 @@ public class ChatService {
 
         // 2. USER 메시지 DB 저장 (동기)
         String userMsgId = "msg_" + UUID.randomUUID().toString().substring(0, 8);
-        saveMessage(sessionId, userMsgId, "USER", request.getContent(), null, null, null, null, null, null, null, null);
+        saveMessage(sessionId, userMsgId, "USER", request.getContent(), null, null, null, null, null, null);
 
         // 3. Spring AI ChatMemory에 USER 메시지 추가
         chatMemory.add(sessionId, new UserMessage(request.getContent()));
@@ -184,7 +184,7 @@ public class ChatService {
                     if (apiCallContext[0] != null) {
                         int statusCode = "SUCCESS".equals(finalStatus) ? 200 : 500;
                         saveActionLog(sessionId, saved != null ? saved.getId() : null,
-                                apiCode, "EXECUTE",
+                                apiCallContext[0], "EXECUTE",
                                 apiCallData[0], apiCallData[1], statusCode, apiElapsed[0]);
                     }
                 }));

@@ -339,11 +339,13 @@
   }
 
   async function loadUsers(from, to) {
-    const data = await fetch(`/api/admin/stats/users?from=${from}&to=${to}`).then(r => r.json());
+    const res  = await fetch(`/api/admin/stats/users?from=${from}&to=${to}`);
+    if (!res.ok) { console.error('이용고객 통계 조회 실패', res.status); return; }
+    const data = await res.json();
     document.getElementById('stat-mau').textContent      = fmt(data.mau);
     document.getElementById('stat-new').textContent      = fmt(data.newUsers);
     document.getElementById('stat-sessions').textContent = fmt(data.totalSessions);
-    document.getElementById('stat-avg').textContent      = data.avgSessions.toFixed(1);
+    document.getElementById('stat-avg').textContent      = data.avgSessions != null ? data.avgSessions.toFixed(1) : '—';
     renderDauChart(data.daily || []);
   }
 

@@ -588,6 +588,8 @@
               ? marked.parse(data.message)
               : data.message.replace(/\n/g, '<br>');
             $('#chat-welcome').html('<div class="greeting-md">' + rendered + '</div>');
+          } else {
+            $('#chat-welcome').hide();
           }
           if (data && data.closingMessage) {
             $('#chat-closing').text(data.closingMessage).show();

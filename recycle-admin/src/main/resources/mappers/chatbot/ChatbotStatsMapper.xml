@@ -137,7 +137,7 @@
         WHERE DATE(created_at) BETWEEN #{from} AND #{to}
           AND user_id IS NOT NULL
           AND is_deleted = false
-        GROUP BY DATE(created_at)
+        GROUP BY DATE_FORMAT(created_at, '%Y-%m-%d')
         ORDER BY date
     </select>
 

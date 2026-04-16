@@ -89,7 +89,7 @@
       <h5 class="mb-0">
         <span th:text="${scenario != null} ? '📝 응답 문구 수정' : '➕ 응답 문구 등록'">응답 문구 등록</span>
       </h5>
-      <small class="text-muted">시나리오 키와 인텐트를 지정하고 문구를 입력합니다.</small>
+      <small class="text-muted">문구 내용을 수정합니다.</small>
     </div>
     <a href="/chatbot/scenarios" class="btn btn-outline-custom btn-sm-custom">
       <i class="bi bi-arrow-left me-1"></i>목록으로
@@ -100,27 +100,15 @@
     <div class="card-body" style="max-width:720px">
 
       <div class="mb-4">
-        <label class="form-label">시나리오 키 <span class="text-danger">*</span></label>
-        <input type="text" id="scenarioKey" class="form-control font-monospace"
-               th:value="${scenario?.scenarioKey}"
-               th:readonly="${scenario != null}"
-               placeholder="예: greeting.head, nutrition.tail">
-        <div class="form-text small mt-2">
-          <code>{prefix}.{suffix}</code> 형식 — prefix: 카테고리(greeting/nutrition/diet/delivery/order),
-          suffix: <code>.head</code>(AI 앞), <code>.tail</code>(AI 뒤), <code>.success/.failed</code>(독립 결과)
-        </div>
+        <label class="form-label">시나리오 키</label>
+        <input type="text" class="form-control font-monospace"
+               th:value="${scenario?.scenarioKey}" disabled>
       </div>
 
       <div class="mb-4">
-        <label class="form-label">인텐트 <span class="text-danger">*</span></label>
-        <select id="intentCode" class="form-select">
-          <option value="">인텐트 선택</option>
-          <option th:each="intent : ${intents}"
-                  th:value="${intent.intentCode}"
-                  th:text="${intent.intentCode} + ' — ' + ${intent.intentName}"
-                  th:selected="${scenario != null and scenario.intentCode == intent.intentCode}">
-          </option>
-        </select>
+        <label class="form-label">유형</label>
+        <input type="text" class="form-control"
+               th:value="${scenario?.category} + ' (' + ${scenario?.type} + ')'" disabled>
       </div>
 
       <div class="mb-4">
@@ -150,34 +138,17 @@
   const scenarioId = /*[[${scenario?.id}]]*/ null;
 
   window.save = function () {
-    const scenarioKey = document.getElementById('scenarioKey').value.trim();
-    const intentCode = document.getElementById('intentCode').value;
     const content = document.getElementById('content').value.trim();
     const errEl = document.getElementById('err-msg');
     errEl.style.display = 'none';
 
-    if (!intentCode) { showErr('인텐트를 선택하세요.'); return; }
     if (!content) { showErr('문구 내용을 입력하세요.'); return; }
 
-    const isUpdate = !!scenarioId;
-
-    let url, method, body;
-    if (isUpdate) {
-      url = `/api/admin/chatbot/scenarios/${scenarioId}`;
-      method = 'PUT';
-      body = JSON.stringify({ content });
-    } else {
-      if (!scenarioKey) { showErr('시나리오 키를 입력하세요.'); return; }
-      url = '/api/admin/chatbot/scenarios';
-      method = 'POST';
-      body = JSON.stringify({ scenarioKey, intentCode, content });
-    }
-
     document.getElementById('btn-save').disabled = true;
-    fetch(url, {
-      method,
+    fetch(`/api/admin/chatbot/scenarios/${scenarioId}`, {
+      method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body
+      body: JSON.stringify({ content })
     }).then(async r => {
       if (!r.ok) {
         const text = await r.text();
